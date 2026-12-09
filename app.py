@@ -216,42 +216,7 @@ FORMAT DE REPONSE: JSON avec la structure suivante:
   ]
 }"""
 
-PHISHING_SIMULATOR_SYSTEM_PROMPT = """Tu es un expert en ingenierie sociale et en detection de phishing. Tu generes des scenarios de phishing REALISTES mais EDUCATIFS bases sur les donnees exposees d'un citoyen marocain.
-
-CONTEXTE: Apres les fuites CNSS/OFPPT, les criminels utilisent les donnees exposees pour cibler les victimes avec des messages personnalises. Tu dois generer des exemples de ce type d'attaque pour EDUQUER l'utilisateur.
-
-TYPES DE SCENARIOS A GENERER:
-1. SMS frauduleux (smishing) - utilisant le nom reel, la banque, l'employeur
-2. Email de phishing - imitant la CNSS, l'OFPPT, ou une banque marocaine
-3. Appel telephonique (vishing) - script d'un faux agent bancaire
-4. Message WhatsApp - fausse notification officielle
-
-POUR CHAQUE SCENARIO:
-- Genere le message tel qu'il apparaitrait (realiste et credible)
-- Inclus les RED FLAGS (signaux d'alerte) numerotes
-- Explique la technique utilisee par le fraudeur
-- Donne le comportement correct a adopter
-
-IMPORTANT: Exemples fictifs et clairement éducatifs uniquement; aucun numéro réel, lien actif, nom réel ni message exploitable. Utilise des institutions fictives.
-
-FORMAT JSON:
-{
-  "scenarios": [
-    {
-      "type": "sms|email|call|whatsapp",
-      "type_label": "SMS frauduleux",
-      "sender": "Expediteur affiche",
-      "subject": "Objet (si email)",
-      "content": "Le contenu du message frauduleux",
-      "red_flags": [
-        {"flag": "Description du signal d'alerte", "explanation": "Pourquoi c'est suspect"}
-      ],
-      "technique": "Nom de la technique (ex: urgence artificielle, usurpation d'identite)",
-      "correct_action": "Ce qu'il faut faire face a ce message"
-    }
-  ],
-  "general_tips": ["Conseil general 1", "Conseil general 2"]
-}"""
+PHISHING_SIMULATOR_SYSTEM_PROMPT = """Create a defensive awareness quiz in French or Arabic. Use fictional, abstract descriptions of suspicious situations, not realistic impersonation messages, contact information, links, requests for secrets or actionable fraud scripts. Include both suspicious and benign examples. Return JSON with scenarios (each: type sms/email/call/whatsapp, type_label, sender, subject, content, is_scam boolean, red_flags list of objects with flag and explanation, technique, correct_action) and general_tips (list of strings). Never use real identities. Explain that legitimacy in an example does not establish trust in a real message."""
 
 
 @app.route("/")
@@ -325,11 +290,12 @@ def demo_scenarios(language):
         ("email", "Message prétendant provenir d’un service inconnu.", "رسالة تدعي أنها من خدمة غير معروفة."),
         ("call", "Appel non sollicité qui tente d’obtenir des informations confidentielles.", "مكالمة غير مطلوبة تحاول الحصول على معلومات سرية.")
     ]
-    return {"scenarios": [{"type": t, "type_label": t.upper(), "sender": "Fictif / وهمي", "content": a if ar else f,
+    scenarios = [{"type": t, "is_scam": True, "type_label": t.upper(), "sender": "Fictif / وهمي", "content": a if ar else f,
             "red_flags": [{"flag": "مصدر غير موثوق" if ar else "Source non vérifiée", "explanation": "تحقق من المصدر" if ar else "Vérifier par un canal officiel"}],
             "technique": "الهندسة الاجتماعية" if ar else "Ingénierie sociale",
-            "correct_action": "لا تشارك معلوماتك" if ar else "Ne partagez aucune information; vérifiez indépendamment."} for t,f,a in examples],
-            "general_tips": ["لا تشارك رموز التحقق." if ar else "Ne partagez jamais vos codes de vérification."]}
+            "correct_action": "لا تشارك معلوماتك" if ar else "Ne partagez aucune information; vérifiez indépendamment."} for t,f,a in examples]
+    scenarios.append({"type":"email","type_label":"EMAIL","is_scam":False,"sender":"Fictif / وهمي","content":"إشعار متوقع في تطبيق رسمي فتحته بنفسك دون طلب معلومات." if ar else "Notification attendue dans une application officielle ouverte par vous-même, sans demande de données.","red_flags":[],"technique":"","correct_action":"تحقق من المصدر دائماً." if ar else "Vérifiez toujours la source indépendamment."})
+    return {"scenarios": scenarios, "general_tips": ["لا تشارك رموز التحقق." if ar else "Ne partagez jamais vos codes de vérification."]}
 
 @app.route("/api/protection-plan", methods=["POST"])
 def generate_protection_plan():
@@ -368,6 +334,8 @@ Genere un plan de protection personnalise pour ce citoyen."""
         plan = json.loads(response.choices[0].message.content)
         if not isinstance(plan, dict) or not isinstance(plan.get("steps"), list) or not plan["steps"]:
             raise ValueError("Invalid plan")
+        if any(not isinstance(step, dict) or any(not isinstance(step.get(k, ""), str) for k in ("title","description","how","timeline")) for step in plan["steps"]):
+            raise ValueError("Invalid plan step")
         plan["resources"] = demo_plan(language)["resources"]
         return jsonify({"success": True, "plan": plan, "mode": "ai"})
 
@@ -402,7 +370,7 @@ def generate_phishing_scenarios():
 
 {"Reponds en arabe." if language == "ar" else "Reponds en francais."}
 
-Genere trois exemples fictifs de sensibilisation, sans liens actifs, coordonnées, données personnelles, demandes détaillées de secrets ni instructions de fraude. Chaque exemple doit enseigner les signes d’alerte."""
+Genere trois exemples fictifs de sensibilisation, dont au moins un légitime et un suspect, sans liens actifs, coordonnées, données personnelles, demandes détaillées de secrets ni instructions de fraude."""
 
     if not OPENAI_API_KEY:
         return jsonify(success=True, scenarios=demo_scenarios(language), mode="demo")
@@ -422,6 +390,9 @@ Genere trois exemples fictifs de sensibilisation, sans liens actifs, coordonnée
         scenarios = json.loads(response.choices[0].message.content)
         if not isinstance(scenarios, dict) or not isinstance(scenarios.get("scenarios"), list) or not scenarios["scenarios"]:
             raise ValueError("Invalid scenarios")
+        entries = scenarios["scenarios"]
+        if any(not isinstance(s, dict) or s.get("type") not in ("sms","email","call","whatsapp") or type(s.get("is_scam")) is not bool or not isinstance(s.get("red_flags"), list) or any(not isinstance(flag, dict) for flag in s["red_flags"]) for s in entries) or {s["is_scam"] for s in entries} != {True, False} or not isinstance(scenarios.get("general_tips"), list):
+            raise ValueError("Invalid quiz structure")
         return jsonify({"success": True, "scenarios": scenarios, "mode": "ai"})
 
     except Exception:

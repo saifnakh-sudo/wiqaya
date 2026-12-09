@@ -79,3 +79,9 @@ WIQAYA references:
 ---
 
 ENSA Kenitra -- Universite Ibn Tofail -- Mai 2026
+
+## Recovery roadmap
+After a successful demo scan, track category-specific recovery actions and export a local text summary without personal identifiers. Progress measures completed checklist items, not a reduction in real-world risk. The checklist is not persisted.
+
+## Tests
+`python -m unittest -v` and `node --check app.js` (Node.js optional for syntax checking).

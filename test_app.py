@@ -47,6 +47,11 @@ class ApiTests(unittest.TestCase):
                 res=self.client.post("/api/"+endpoint,json={"profile_token":token})
             self.assertEqual(res.status_code,200)
             self.assertEqual(res.json["mode"],"demo")
+    def test_balanced_demo(self):
+        token = self.scan().json["profile_token"]
+        with patch.object(module,"OPENAI_API_KEY",""):
+            result = self.client.post("/api/phishing-simulator",json={"profile_token":token}).json
+        self.assertEqual({s["is_scam"] for s in result["scenarios"]["scenarios"]}, {True,False})
     def test_stats(self):
         self.assertEqual(self.client.get("/api/stats").json["total_records"],5000)
     def test_rate_limit(self):

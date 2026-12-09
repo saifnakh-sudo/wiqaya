@@ -10,6 +10,7 @@ var currentScanType = "cin";
 var currentScreen = "landing";
 var lastScanResult = null;
 var phishingScore = { correct: 0, total: 0 };
+var quizAnswers = [];
 
 var T = {
     fr: {
@@ -192,6 +193,7 @@ async function performScan() {
 
         if (data.found) {
             renderScanResults(data, resultsDiv);
+            renderRoadmap(data, resultsDiv);
         } else {
             renderNotFound(data, resultsDiv);
         }
@@ -274,6 +276,7 @@ function renderNotFound(data, container) {
 async function generateProtectionPlan() {
     var container = document.getElementById("planContent");
     if (!lastScanResult || !lastScanResult.found) return;
+    const token = lastScanResult.profile_token, language = currentLanguage;
 
     container.innerHTML = '<div class="plan-loading">' +
         '<div class="spinner"></div>' +
@@ -283,7 +286,7 @@ async function generateProtectionPlan() {
         var res = await fetch("/api/protection-plan", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ profile_token: lastScanResult.profile_token, language: currentLanguage })
+            body: JSON.stringify({ profile_token: token, language: language })
         });
         var data = await res.json();
 
@@ -291,6 +294,7 @@ async function generateProtectionPlan() {
             container.innerHTML = renderError(data.error.includes("API") ? t("errorApiKey") : data.error);
             return;
         }
+        if (token !== lastScanResult?.profile_token || language !== currentLanguage) return;
         renderProtectionPlan(data.plan, container);
         showMode(container, data.mode);
     } catch (err) {
@@ -327,7 +331,7 @@ function renderProtectionPlan(plan, container) {
             html += '<a href="' + safeLink(r.url) + '" class="res-link" target="_blank" rel="noopener">' +
                 '<i class="ti ti-external-link"></i> ' +
                 '<strong>' + esc((r.name || "")) + '</strong>' +
-                (r.description ? ' -- ' + r.description : '') + '</a>';
+                (r.description ? ' -- ' + esc(r.description) : '') + '</a>';
         });
         html += '</div>';
     }
@@ -344,6 +348,7 @@ function renderProtectionPlan(plan, container) {
 async function generatePhishingScenarios() {
     var container = document.getElementById("phishingContent");
     if (!lastScanResult || !lastScanResult.found) return;
+    const token = lastScanResult.profile_token, language = currentLanguage;
 
     phishingScore = { correct: 0, total: 0 };
 
@@ -355,7 +360,7 @@ async function generatePhishingScenarios() {
         var res = await fetch("/api/phishing-simulator", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ profile_token: lastScanResult.profile_token, language: currentLanguage })
+            body: JSON.stringify({ profile_token: token, language: language })
         });
         var data = await res.json();
 
@@ -363,6 +368,7 @@ async function generatePhishingScenarios() {
             container.innerHTML = renderError(data.error.includes("API") ? t("errorApiKey") : data.error);
             return;
         }
+        if (token !== lastScanResult?.profile_token || language !== currentLanguage) return;
         renderPhishingScenarios(data.scenarios, container);
         showMode(container, data.mode);
     } catch (err) {
@@ -373,6 +379,7 @@ async function generatePhishingScenarios() {
 function renderPhishingScenarios(data, container) {
     var scenarios = data.scenarios || [];
     var tips = data.general_tips || [];
+    quizAnswers = scenarios.map(s => s.is_scam !== false);
 
     var html = '<div class="phish-score" id="phishScoreCard">' +
         '<div class="ps-val" id="phishScoreVal">0/' + scenarios.length + '</div>' +
@@ -385,13 +392,13 @@ function renderPhishingScenarios(data, container) {
         html += '<div class="scenario" id="scenario-' + idx + '">' +
             '<div class="scenario-head">' +
             '<div class="sc-type ' + esc(scenario.type) + '"><i class="ti ti-' + esc(icon) + '"></i> ' +
-            (scenario.type_label || scenario.type.toUpperCase()) + '</div>' +
+            esc(scenario.type_label || String(scenario.type).toUpperCase()) + '</div>' +
             '<span class="sc-badge">Scenario ' + (idx + 1) + '</span></div>';
 
         html += '<div class="sc-message">' +
             '<div class="msg-from">' + esc((scenario.sender || "Inconnu")) + '</div>';
         if (scenario.subject) html += '<div class="msg-subj">' + esc(scenario.subject) + '</div>';
-        html += (scenario.content || "") + '</div>';
+        html += esc(scenario.content || "") + '</div>';
 
         html += '<div class="quiz-bar" id="quiz-' + idx + '">' +
             '<span class="quiz-q">' + t("isThisScam") + '</span>' +
@@ -437,7 +444,7 @@ function answerQuiz(idx, saidScam) {
     if (!target || target.dataset.answered) return;
     target.dataset.answered = "true";
     phishingScore.total++;
-    var isCorrect = saidScam;
+    var isCorrect = saidScam === quizAnswers[idx];
     if (isCorrect) phishingScore.correct++;
 
     var quiz = document.getElementById("quiz-" + idx);
@@ -450,7 +457,7 @@ function answerQuiz(idx, saidScam) {
         quiz.style.borderColor = isCorrect ? "rgba(34,197,94,.3)" : "rgba(239,68,68,.3)";
         quiz.innerHTML = '<span class="quiz-q" style="color:' + (isCorrect ? "#22C55E" : "#EF4444") + '">' +
             '<i class="ti ti-' + (isCorrect ? 'check' : 'x') + '"></i> ' +
-            (isCorrect ? t("correctScam") : t("incorrectLegit")) + '</span>';
+            (quizAnswers[idx] ? (isCorrect ? t("correctScam") : t("incorrectLegit")) : (currentLanguage === "ar" ? (isCorrect ? "صحيح، هذه رسالة سليمة في المثال." : "هذه رسالة سليمة في المثال.") : (isCorrect ? "Correct ! Ce message est légitime dans cet exemple." : "Ce message est légitime dans cet exemple."))) + '</span>';
     }
     if (flags) flags.style.display = "block";
     if (tech) tech.style.display = "block";
@@ -458,7 +465,7 @@ function answerQuiz(idx, saidScam) {
 
     var scoreEl = document.getElementById("phishScoreVal");
     if (scoreEl) {
-        scoreEl.textContent = phishingScore.correct + "/" + phishingScore.total;
+        scoreEl.textContent = phishingScore.correct + "/" + quizAnswers.length;
         scoreEl.style.color = phishingScore.correct === phishingScore.total ? "#22C55E" : "#EF4444";
     }
 }
@@ -515,3 +522,51 @@ document.addEventListener("DOMContentLoaded", function() {
         });
     }
 });
+
+function renderRoadmap(profile, container) {
+    const ar = currentLanguage === "ar";
+    const cats = new Set(profile.all_exposed_categories || []);
+    const tasks = [
+        [ar ? "تأمين الحسابات بكلمات مرور فريدة والمصادقة الثنائية" : "Sécuriser les comptes avec des mots de passe uniques et la double authentification", ar ? "اليوم" : "Aujourd’hui"],
+        [ar ? "التحقق من أي طلب غير متوقع عبر قناة رسمية" : "Vérifier toute demande inattendue par un canal officiel", ar ? "اليوم" : "Aujourd’hui"]
+    ];
+    if (cats.has("bank_account") || cats.has("salary")) tasks.push([ar ? "مراجعة التنبيهات البنكية والتواصل مع البنك عند الاشتباه" : "Vérifier les alertes bancaires et contacter sa banque en cas de doute", ar ? "اليوم" : "Aujourd’hui"]);
+    if (cats.has("cin") || cats.has("birth_date")) tasks.push([ar ? "مراقبة محاولات انتحال الهوية وحفظ الأدلة" : "Surveiller les tentatives d’usurpation d’identité et conserver les preuves", ar ? "هذا الأسبوع" : "Cette semaine"]);
+    if (cats.has("email") || cats.has("phone")) tasks.push([ar ? "مراجعة إعدادات استرداد الحساب وتنبيهات الاتصال" : "Vérifier les options de récupération et les alertes de connexion", ar ? "هذا الأسبوع" : "Cette semaine"]);
+    tasks.push([ar ? "مراجعة إرشادات الجهات الرسمية" : "Consulter les recommandations des autorités officielles", ar ? "هذا الأسبوع" : "Cette semaine"]);
+    const panel = document.createElement("section");
+    panel.className = "glass-card recovery-roadmap";
+    const title = document.createElement("h3");
+    title.textContent = ar ? "مسار التعافي الشخصي" : "Mon parcours de récupération";
+    const desc = document.createElement("p");
+    desc.textContent = ar ? "تمرين اصطناعي: الإنجاز لا يعني انخفاض الخطر الحقيقي." : "Exercice synthétique : la progression mesure les actions déclarées, pas une réduction réelle du risque.";
+    const count = document.createElement("p");
+    count.setAttribute("aria-live","polite");
+    const progress = document.createElement("progress");
+    progress.max = tasks.length; progress.value = 0;
+    progress.setAttribute("aria-label",ar ? "التقدم" : "Progression des actions");
+    panel.append(title,desc,count,progress);
+    const checks = [];
+    tasks.forEach(([task,when]) => {
+        const label = document.createElement("label");
+        label.className = "recovery-task";
+        const cb = document.createElement("input"); cb.type = "checkbox";
+        checks.push(cb);
+        const span = document.createElement("span"); span.textContent = when + " — " + task;
+        label.append(cb,span); panel.append(label);
+        cb.addEventListener("change",update);
+    });
+    function update() {
+        progress.value = checks.filter(c => c.checked).length;
+        count.textContent = progress.value + " / " + tasks.length + (ar ? " إجراءات مكتملة" : " actions réalisées");
+    }
+    update();
+    const download = document.createElement("button"); download.className = "btn-secondary";
+    download.textContent = ar ? "تنزيل ملخص الاستجابة" : "Télécharger mon bilan de réponse";
+    download.addEventListener("click", () => {
+        const lines = ["WIQAYA — Simulation / Démonstration",new Date().toISOString(),"Score initial illustratif / illustrative score: "+profile.risk_score+"/100","Actions: "+progress.value+"/"+tasks.length,"",...tasks.map(([task,when],i)=>(checks[i].checked?"[x] ":"[ ] ")+when+" — "+task),"","No real breach verified. No personal identifiers included."];
+        const url = URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/plain;charset=utf-8"}));
+        const link = document.createElement("a"); link.href=url; link.download="wiqaya-recovery-demo.txt"; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+    });
+    panel.append(download); container.append(panel);
+}
