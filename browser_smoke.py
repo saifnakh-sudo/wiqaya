@@ -1,5 +1,6 @@
 """Offline-provider browser smoke tests at desktop and mobile viewport sizes."""
 import os
+from pathlib import Path
 import subprocess
 import sys
 import time
@@ -7,6 +8,7 @@ import urllib.request
 from playwright.sync_api import sync_playwright, expect
 
 def main():
+    Path("browser-evidence").mkdir(exist_ok=True)
     subprocess.run([sys.executable, "seed_database.py"], check=True)
     env = dict(os.environ)
     env.pop("OPENAI_API_KEY", None)
@@ -30,11 +32,13 @@ def main():
                 errors = []
                 page.on("pageerror", lambda err: errors.append(str(err)))
                 page.goto("http://127.0.0.1:5000/")
+                page.screenshot(path=f"browser-evidence/{width}-landing.png", full_page=True, animations="disabled")
                 page.locator(".btn-hero").click()
                 page.locator("#scanInput").fill("DEMO000001")
                 page.locator("#scanBtn").click()
                 expect(page.locator(".recovery-roadmap")).to_be_visible()
                 page.locator(".recovery-task input").first.check()
+                page.screenshot(path=f"browser-evidence/{width}-recovery.png", full_page=True, animations="disabled")
                 expect(page.locator(".recovery-roadmap progress")).to_have_attribute("value","1")
                 with page.expect_download() as download:
                     page.locator(".recovery-roadmap button").click()
@@ -45,10 +49,12 @@ def main():
                 page.locator('[data-action="language"][data-target="fr"]').click()
                 page.locator(".scan-actions [data-target=plan]").click()
                 expect(page.locator(".plan-step").first).to_be_visible()
+                page.screenshot(path=f"browser-evidence/{width}-plan.png", full_page=True, animations="disabled")
                 page.evaluate("showScreen('phishing')")
                 expect(page.locator(".scenario").first).to_be_visible()
                 page.locator('[data-action="quiz"][data-index="0"][data-answer="true"]').click()
                 expect(page.locator("#phishScoreVal")).to_have_text("1/4")
+                page.screenshot(path=f"browser-evidence/{width}-quiz.png", full_page=True, animations="disabled")
                 assert not errors, errors
                 context.close()
                 print(f"Browser smoke test {width}x{height}: PASS")

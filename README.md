@@ -88,3 +88,6 @@ After a successful demo scan, track category-specific recovery actions and expor
 
 ## Competition demonstration
 Start locally, choose the demo identifier, scan, show the risk categories, open the protection plan and quiz, then complete roadmap tasks and export the summary. Never enter actual personal information. The French/Arabic interface can be switched during the demo.
+
+## Demonstration safeguards
+The paid AI request cap is 20 calls per server process by default (`WIQAYA_AI_CALL_LIMIT`, range 0–100). Once exhausted, clearly labelled predefined content is used. This is a local demo safeguard, not an account billing limit. Restarting the server resets the counter. No real personal data should be submitted. Browser screenshots from CI are available as short-lived Actions artifacts.

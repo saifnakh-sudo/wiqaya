@@ -250,7 +250,7 @@ function renderScanResults(data, container) {
     var levelClass = risk.level.toLowerCase();
     var riskLabel = t("risk" + capitalize(levelClass));
 
-    var html = '';
+    var html = '<p class="scan-note">' + (currentLanguage === "ar" ? "مؤشر افتراضي للتوعية وليس احتمالاً حقيقياً للتسريب." : "Score illustratif de sensibilisation, pas une probabilité réelle de compromission.") + '</p>';
 
     html += '<div class="risk-header ' + levelClass + '">' +
         '<div class="risk-circle" style="border-color:' + risk.color + ';color:' + risk.color + '">' +

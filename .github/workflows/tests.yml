@@ -27,9 +27,16 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Desktop and mobile browser smoke tests
         run: python browser_smoke.py
+      - name: Save browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wiqaya-browser-evidence
+          path: browser-evidence/
+          retention-days: 7
   live-ai:
     # Only trusted pushes to this specific branch; never fork PR events.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/competition-hardening' && github.repository == 'saifnakh-sudo/wiqaya'
+    if: github.event_name == 'push' && !contains(github.event.head_commit.message, '[skip live]') && github.ref == 'refs/heads/competition-hardening' && github.repository == 'saifnakh-sudo/wiqaya'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

@@ -81,6 +81,18 @@ def trusted_profile(data):
 DB_PATH = os.path.join(os.path.dirname(__file__), "wiqaya.db")
 
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
+# Global per-process cap protects a local demonstration from repeated paid requests.
+AI_CALL_LIMIT = max(0, min(100, int(os.environ.get("WIQAYA_AI_CALL_LIMIT", "20"))))
+ai_calls = 0
+ai_lock = Lock()
+
+def reserve_ai_call():
+    global ai_calls
+    with ai_lock:
+        if not OPENAI_API_KEY or ai_calls >= AI_CALL_LIMIT:
+            return False
+        ai_calls += 1
+        return True
 
 def get_openai_client():
     from openai import OpenAI
@@ -265,7 +277,7 @@ def scan_breach():
 
 
 
-def demo_plan(language):
+def demo_plan(language, profile=None):
     ar = language == "ar"
     items = [
         ("Sécuriser les comptes", "Activer l’authentification multifacteur et utiliser des mots de passe uniques.", "تأمين الحسابات", "فعّل المصادقة متعددة العوامل واستعمل كلمات مرور فريدة."),
@@ -274,6 +286,11 @@ def demo_plan(language):
         ("Conserver les preuves", "Garder les preuves d’une tentative de fraude sans diffuser de données personnelles.", "حفظ الأدلة", "احتفظ بأدلة محاولات الاحتيال دون نشر البيانات الشخصية."),
         ("Consulter les autorités", "Consulter les sites officiels pour connaître les démarches adaptées.", "استشارة الجهات المختصة", "راجع المواقع الرسمية لمعرفة الإجراءات المناسبة.")
     ]
+    categories = set((profile or {}).get("all_exposed_categories", []))
+    if not categories.intersection({"bank_account","salary","bank_name"}):
+        items.pop(1)
+    if categories.intersection({"cin","birth_date","full_name"}):
+        items.insert(1, ("Surveiller les signes d’usurpation", "Vérifier les démarches inattendues auprès des organismes officiels.", "مراقبة انتحال الهوية", "تحقق من الإجراءات غير المتوقعة عبر الجهات الرسمية."))
     return {"summary": "خطة تدريبية عامة؛ لا تثبت وجود تسريب حقيقي." if ar else "Plan de démonstration général; aucun incident réel n’est confirmé.",
             "steps": [{"priority": i+1, "title": x[2] if ar else x[0], "description": x[3] if ar else x[1]} for i,x in enumerate(items)],
             "legal_rights": "راجع المصادر الرسمية لمعرفة حقوقك." if ar else "Consultez la CNDP pour les droits et démarches applicables.",
@@ -312,8 +329,8 @@ def generate_protection_plan():
 
 Genere un plan de protection personnalise pour ce citoyen."""
 
-    if not OPENAI_API_KEY:
-        return jsonify(success=True, plan=demo_plan(language), mode="demo")
+    if not reserve_ai_call():
+        return jsonify(success=True, plan=demo_plan(language, risk_profile), mode="demo")
     try:
         client = get_openai_client()
         response = client.chat.completions.create(
@@ -336,7 +353,7 @@ Genere un plan de protection personnalise pour ce citoyen."""
         return jsonify({"success": True, "plan": plan, "mode": "ai"})
 
     except Exception:
-        return jsonify(success=True, plan=demo_plan(language), mode="demo")
+        return jsonify(success=True, plan=demo_plan(language, risk_profile), mode="demo")
 
 
 @app.route("/api/phishing-simulator", methods=["POST"])
@@ -368,7 +385,7 @@ def generate_phishing_scenarios():
 
 Genere trois exemples fictifs de sensibilisation, dont au moins un légitime et un suspect, sans liens actifs, coordonnées, données personnelles, demandes détaillées de secrets ni instructions de fraude."""
 
-    if not OPENAI_API_KEY:
+    if not reserve_ai_call():
         return jsonify(success=True, scenarios=demo_scenarios(language), mode="demo")
     try:
         client = get_openai_client()

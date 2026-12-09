@@ -56,6 +56,15 @@ class ApiTests(unittest.TestCase):
         with patch.object(module,"OPENAI_API_KEY",""):
             result = self.client.post("/api/phishing-simulator",json={"profile_token":token}).json
         self.assertEqual({s["is_scam"] for s in result["scenarios"]["scenarios"]}, {True,False})
+    def test_ai_budget(self):
+        with patch.object(module,"OPENAI_API_KEY","test-placeholder"), patch.object(module,"AI_CALL_LIMIT",1), patch.object(module,"ai_calls",0):
+            self.assertTrue(module.reserve_ai_call())
+            self.assertFalse(module.reserve_ai_call())
+    def test_personalized_fallback(self):
+        bank = module.demo_plan("fr", {"all_exposed_categories":["bank_account"]})
+        no_bank = module.demo_plan("fr", {"all_exposed_categories":["email"]})
+        self.assertIn("Surveiller les opérations", [x["title"] for x in bank["steps"]])
+        self.assertNotIn("Surveiller les opérations", [x["title"] for x in no_bank["steps"]])
     def test_stats(self):
         self.assertEqual(self.client.get("/api/stats").json["total_records"],5000)
     def test_rate_limit(self):
