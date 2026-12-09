@@ -1,13 +1,36 @@
+function esc(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+}
+function safeLink(value) {
+    try { const u = new URL(value); return u.protocol === "https:" && ["www.cndp.ma","www.dgssi.gov.ma"].includes(u.hostname) ? esc(u.href) : "#"; }
+    catch (_) { return "#"; }
+}
+const STATIC_AR = {"Accueil":"الرئيسية","Scanner":"الفحص","Protection":"الحماية","Simulateur":"المحاكي","Prototype de cybersécurité — Démonstration":"نموذج للأمن السيبراني — عرض تجريبي","Bouclier d'Identite Post-Fuite":"درع حماية الهوية بعد التسريب","Alimente par l'Intelligence Artificielle":"مدعوم بالذكاء الاصطناعي","Inspiré des risques de fuite de données au Maroc, WIQAYA illustre comment comprendre une exposition simulée et mieux se protéger.":"وقاية نموذج مستوحى من مخاطر تسريب البيانات في المغرب لفهم التعرض الافتراضي وحماية الهوية.","Enregistrements":"سجلات اصطناعية","Cas critiques":"حالات حرجة","Sources simulées":"مصادر افتراضية","Verifier mon exposition":"فحص التعرض الافتراضي","CNSS Breach":"تسريب CNSS افتراضي","OFPPT Breach":"تسريب OFPPT افتراضي","Cas simulé":"حالة افتراضية","Comment ca marche":"كيف يعمل","Trois modules de protection":"ثلاث وحدات للحماية","Scanner d'Exposition":"فحص التعرض","Testez un identifiant fictif dans une base de démonstration. Score de risque instantane avec detail des donnees exposees.":"اختبر معرفاً افتراضياً للحصول على مؤشر المخاطر وأنواع البيانات المعرضة.","Plan de Protection IA":"خطة الحماية بالذكاء الاصطناعي","Plan d’action personnalisé (IA ou démonstration), aligne sur les lois marocaines 09-08 et 05-20.":"خطة توعوية شخصية بالذكاء الاصطناعي أو في الوضع التجريبي تستند إلى الإطار القانوني المغربي.","Simulateur de Phishing":"محاكي التصيد","Exercices interactifs avec scenarios d'arnaque realistes ciblant vos donnees exposees.":"تمارين توعوية تفاعلية حول مخاطر التصيد.","Cadre juridique":"الإطار القانوني","Loi 09-08 -- Loi 05-20 -- CNDP -- DGSSI":"القانون 09-08 والقانون 05-20 وCNDP وDGSSI","Alimente par l'IA":"مدعوم بالذكاء الاصطناعي","GPT-4o si configuré ; mode démo sinon":"GPT-4o عند الإعداد، وإلا فالوضع التجريبي","100% synthetique":"بيانات اصطناعية بالكامل","Aucune donnee reelle utilisee":"لا تستخدم بيانات شخصية حقيقية","Verifiez votre exposition":"افحص التعرض الافتراضي","Démonstration uniquement : ne saisissez aucune donnée réelle. Utilisez un identifiant DEMO ou une adresse example.invalid.":"عرض تجريبي فقط: لا تدخل بيانات حقيقية. استخدم معرف DEMO أو بريداً من example.invalid.","Numero CIN":"معرف افتراضي","Adresse Email":"بريد افتراضي","Analyser":"تحليل","Charger un CIN de demo":"تحميل معرف تجريبي","Données synthétiques uniquement":"بيانات اصطناعية فقط","Votre plan personnalise":"خطتك الشخصية","L'IA genere un plan d'action adapte a votre profil, base sur le cadre juridique marocain.":"خطة توعوية تتكيف مع ملف المخاطر الافتراضي، مع مراعاة الإطار المغربي.","Aucun profil de risque":"لا يوجد ملف مخاطر","Effectuez d'abord un scan pour obtenir votre profil de risque.":"أجرِ فحصاً أولاً للحصول على ملف المخاطر.","Aller au Scanner":"الانتقال إلى الفحص","Detectez les arnaques":"تعرف على الاحتيال","Scenarios de phishing realistes bases sur vos donnees exposees. Testez vos reflexes!":"اختبر مهاراتك من خلال سيناريوهات توعوية افتراضية."};
+const translatedNodes = new WeakMap();
+function localizeStatic() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+        if (node.parentElement?.closest("script,style,#scanResults,#planContent,#phishingContent")) continue;
+        const raw = translatedNodes.get(node) || node.nodeValue;
+        const key = raw.trim();
+        if (!Object.prototype.hasOwnProperty.call(STATIC_AR,key)) continue;
+        translatedNodes.set(node,raw);
+        node.nodeValue = currentLanguage === "ar" ? raw.replace(key,STATIC_AR[key]) : raw;
+    }
+}
 var currentLanguage = "fr";
 var currentScanType = "cin";
 var currentScreen = "landing";
 var lastScanResult = null;
 var phishingScore = { correct: 0, total: 0 };
+var quizAnswers = [];
 
 var T = {
     fr: {
-        scanPlaceholderCin: "Entrez votre numero CIN (ex: AB123456)",
-        scanPlaceholderEmail: "Entrez votre adresse email",
+        scanPlaceholderCin: "Identifiant fictif (ex: DEMO000001)",
+        scanPlaceholderEmail: "Ex. demo000001@example.invalid",
+        emptyTitle:"Aucun profil de risque", emptyText:"Effectuez d’abord un scan pour obtenir votre profil de risque.", goScan:"Aller au scanner", planTitle:"Plan de protection", how:"Comment", scenario:"Scénario", retry:"Réessayer",
         scanBtn: "Analyser",
         scanning: "Analyse en cours...",
         riskCritical: "Risque Critique",
@@ -24,7 +47,7 @@ var T = {
         phishingGenerating: "L'IA genere des scenarios de phishing personnalises...",
         notFoundTitle: "Aucune exposition detectee",
         notFoundText: "Aucune fuite n'a ete trouvee pour cet identifiant dans notre base.",
-        notFoundNote: "Cela ne garantit pas que vos donnees n'ont pas ete compromises. Notre base couvre les fuites CNSS et OFPPT connues.",
+        notFoundNote: "Cela ne garantit pas que vos donnees n'ont pas ete compromises. La base est uniquement synthétique.",
         isThisScam: "Ce message est-il une arnaque ?",
         btnScam: "C'est une arnaque !",
         btnLegit: "Ca semble legitime",
@@ -41,8 +64,9 @@ var T = {
         errorApiKey: "Cle API OpenAI non configuree. Configurez la variable OPENAI_API_KEY.",
     },
     ar: {
-        scanPlaceholderCin: "ادخل رقم البطاقة الوطنية (مثال: AB123456)",
-        scanPlaceholderEmail: "ادخل بريدك الالكتروني",
+        scanPlaceholderCin: "معرف افتراضي (مثال: DEMO000001)",
+        scanPlaceholderEmail: "بريد افتراضي (demo000001@example.invalid)",
+        emptyTitle:"لا يوجد ملف مخاطر", emptyText:"أجر فحصاً أولاً للحصول على ملف المخاطر.", goScan:"الانتقال إلى الفحص", planTitle:"خطة الحماية", how:"كيف", scenario:"سيناريو", retry:"أعد المحاولة",
         scanBtn: "تحليل",
         scanning: "جار التحليل...",
         riskCritical: "خطر حرج",
@@ -93,20 +117,22 @@ function showScreen(screen) {
 
     if (screen === "plan" && lastScanResult && lastScanResult.found) {
         var planContent = document.getElementById("planContent");
-        if (planContent.querySelector(".empty-state")) {
+        if (planContent.querySelector(".empty-state, .error-state")) {
             generateProtectionPlan();
         }
     }
     if (screen === "phishing" && lastScanResult && lastScanResult.found) {
         var phishContent = document.getElementById("phishingContent");
-        if (phishContent.querySelector(".empty-state")) {
+        if (phishContent.querySelector(".empty-state, .error-state")) {
             generatePhishingScenarios();
         }
     }
 }
 
 function setLanguage(lang) {
+    if (!["fr","ar"].includes(lang) || currentLanguage === lang) return;
     currentLanguage = lang;
+    localizeStatic();
     document.documentElement.lang = lang === "ar" ? "ar" : "fr";
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     document.body.dir = lang === "ar" ? "rtl" : "ltr";
@@ -121,7 +147,18 @@ function setLanguage(lang) {
     var scanInput = document.getElementById("scanInput");
     if (scanInput) {
         scanInput.placeholder = currentScanType === "cin" ? t("scanPlaceholderCin") : t("scanPlaceholderEmail");
+        scanInput.setAttribute("aria-label", scanInput.placeholder);
     }
+    const results = document.getElementById("scanResults");
+    if (lastScanResult?.found) {
+        const checked = Array.from(results.querySelectorAll(".recovery-task input"), c=>c.checked);
+        renderScanResults(lastScanResult,results);
+        renderRoadmap(lastScanResult,results);
+        results.querySelectorAll(".recovery-task input").forEach((cb,i)=>{cb.checked=!!checked[i];cb.dispatchEvent(new Event("change"));});
+    } else if (lastScanResult) renderNotFound(lastScanResult,results);
+    resetModule("planContent");
+    resetModule("phishingContent");
+    showScreen(currentScreen);
 }
 
 function setScanType(type) {
@@ -160,6 +197,10 @@ async function performScan() {
     var btn = document.getElementById("scanBtn");
     var resultsDiv = document.getElementById("scanResults");
 
+    if (btn.disabled) return;
+    lastScanResult = null;
+    resetModule("planContent");
+    resetModule("phishingContent");
     btn.disabled = true;
     btn.innerHTML = '<div class="spinner" style="width:18px;height:18px;border-width:2px;margin:0;display:inline-block;vertical-align:middle"></div> ' + t("scanning");
 
@@ -171,6 +212,7 @@ async function performScan() {
         });
 
         var data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Scan indisponible");
         lastScanResult = data;
 
         resetModule("planContent");
@@ -180,6 +222,7 @@ async function performScan() {
 
         if (data.found) {
             renderScanResults(data, resultsDiv);
+            renderRoadmap(data, resultsDiv);
         } else {
             renderNotFound(data, resultsDiv);
         }
@@ -196,10 +239,10 @@ function resetModule(containerId) {
     var container = document.getElementById(containerId);
     container.innerHTML = '<div class="empty-state glass-card">' +
         '<div class="empty-ic"><i class="ti ti-shield-off"></i></div>' +
-        '<h3>Aucun profil de risque</h3>' +
-        '<p>Effectuez d\'abord un scan pour obtenir votre profil de risque.</p>' +
-        '<button class="btn-primary" onclick="showScreen(\'scanner\')">' +
-        '<i class="ti ti-radar-2"></i> Aller au Scanner</button></div>';
+        '<h3>' + t('emptyTitle') + '</h3>' +
+        '<p>' + t('emptyText') + '</p>' +
+        '<button class="btn-primary" data-action="screen" data-target="scanner">' +
+        '<i class="ti ti-radar-2"></i> ' + t('goScan') + '</button></div>';
 }
 
 function renderScanResults(data, container) {
@@ -207,7 +250,7 @@ function renderScanResults(data, container) {
     var levelClass = risk.level.toLowerCase();
     var riskLabel = t("risk" + capitalize(levelClass));
 
-    var html = '';
+    var html = '<p class="scan-note">' + (currentLanguage === "ar" ? "مؤشر افتراضي للتوعية وليس احتمالاً حقيقياً للتسريب." : "Score illustratif de sensibilisation, pas une probabilité réelle de compromission.") + '</p>';
 
     html += '<div class="risk-header ' + levelClass + '">' +
         '<div class="risk-circle" style="border-color:' + risk.color + ';color:' + risk.color + '">' +
@@ -241,9 +284,9 @@ function renderScanResults(data, container) {
     html += '</div>';
 
     html += '<div class="scan-actions">' +
-        '<button class="btn-primary" onclick="showScreen(\'plan\')">' +
+        '<button class="btn-primary" data-action="screen" data-target="plan">' +
         '<i class="ti ti-shield-check"></i> ' + t("generatePlan") + '</button>' +
-        '<button class="btn-secondary" onclick="showScreen(\'phishing\')">' +
+        '<button class="btn-secondary" data-action="screen" data-target="phishing">' +
         '<i class="ti ti-fish-hook"></i> ' + t("runSimulator") + '</button></div>';
 
     container.innerHTML = html;
@@ -262,6 +305,7 @@ function renderNotFound(data, container) {
 async function generateProtectionPlan() {
     var container = document.getElementById("planContent");
     if (!lastScanResult || !lastScanResult.found) return;
+    const token = lastScanResult.profile_token, language = currentLanguage;
 
     container.innerHTML = '<div class="plan-loading">' +
         '<div class="spinner"></div>' +
@@ -271,16 +315,20 @@ async function generateProtectionPlan() {
         var res = await fetch("/api/protection-plan", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ risk_profile: lastScanResult, language: currentLanguage })
+            body: JSON.stringify({ profile_token: token, language: language })
         });
         var data = await res.json();
 
+        if (token !== lastScanResult?.profile_token || language !== currentLanguage) return;
         if (data.error) {
             container.innerHTML = renderError(data.error.includes("API") ? t("errorApiKey") : data.error);
             return;
         }
+        if (token !== lastScanResult?.profile_token || language !== currentLanguage) return;
         renderProtectionPlan(data.plan, container);
+        showMode(container, data.mode);
     } catch (err) {
+        if (token !== lastScanResult?.profile_token || language !== currentLanguage) return;
         container.innerHTML = renderError(err.message);
     }
 }
@@ -289,8 +337,8 @@ function renderProtectionPlan(plan, container) {
     var html = '<div class="plan-wrap">';
 
     html += '<div class="plan-header">' +
-        '<h3><i class="ti ti-shield-check"></i> Plan de protection</h3>' +
-        '<p>' + (plan.summary || "") + '</p></div>';
+        '<h3><i class="ti ti-shield-check"></i> ' + t('planTitle') + '</h3>' +
+        '<p>' + esc((plan.summary || "")) + '</p></div>';
 
     html += '<div class="plan-steps">';
     if (plan.steps && Array.isArray(plan.steps)) {
@@ -298,11 +346,11 @@ function renderProtectionPlan(plan, container) {
             html += '<div class="plan-step">' +
                 '<div class="step-num">' + (i + 1) + '</div>' +
                 '<div class="step-body">' +
-                '<h4>' + (step.title || "") + '</h4>' +
-                '<div class="step-desc">' + (step.description || "") + '</div>';
-            if (step.how) html += '<div class="step-desc"><strong>Comment:</strong> ' + step.how + '</div>';
+                '<h4>' + esc((step.title || "")) + '</h4>' +
+                '<div class="step-desc">' + esc((step.description || "")) + '</div>';
+            if (step.how) html += '<div class="step-desc"><strong>' + t('how') + ':</strong> ' + esc(step.how) + '</div>';
             html += '<div class="step-tags">';
-            if (step.timeline) html += '<span class="step-tag' + (step.priority <= 2 ? ' urgent' : '') + '"><i class="ti ti-clock"></i> ' + step.timeline + '</span>';
+            if (step.timeline) html += '<span class="step-tag' + (step.priority <= 2 ? ' urgent' : '') + '"><i class="ti ti-clock"></i> ' + esc(step.timeline) + '</span>';
             html += '</div></div></div>';
         });
     }
@@ -311,17 +359,17 @@ function renderProtectionPlan(plan, container) {
     if (plan.resources && Array.isArray(plan.resources) && plan.resources.length > 0) {
         html += '<div class="plan-resources"><h3>' + t("resources") + '</h3>';
         plan.resources.forEach(function(r) {
-            html += '<a href="' + (r.url || '#') + '" class="res-link" target="_blank" rel="noopener">' +
+            html += '<a href="' + safeLink(r.url) + '" class="res-link" target="_blank" rel="noopener">' +
                 '<i class="ti ti-external-link"></i> ' +
-                '<strong>' + (r.name || "") + '</strong>' +
-                (r.description ? ' -- ' + r.description : '') + '</a>';
+                '<strong>' + esc((r.name || "")) + '</strong>' +
+                (r.description ? ' -- ' + esc(r.description) : '') + '</a>';
         });
         html += '</div>';
     }
 
     if (plan.legal_rights) {
         html += '<div class="plan-legal"><i class="ti ti-gavel"></i>' +
-            '<strong>' + t("yourRights") + ':</strong> ' + plan.legal_rights + '</div>';
+            '<strong>' + t("yourRights") + ':</strong> ' + esc(plan.legal_rights) + '</div>';
     }
 
     html += '</div>';
@@ -331,6 +379,7 @@ function renderProtectionPlan(plan, container) {
 async function generatePhishingScenarios() {
     var container = document.getElementById("phishingContent");
     if (!lastScanResult || !lastScanResult.found) return;
+    const token = lastScanResult.profile_token, language = currentLanguage;
 
     phishingScore = { correct: 0, total: 0 };
 
@@ -342,16 +391,20 @@ async function generatePhishingScenarios() {
         var res = await fetch("/api/phishing-simulator", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ risk_profile: lastScanResult, language: currentLanguage })
+            body: JSON.stringify({ profile_token: token, language: language })
         });
         var data = await res.json();
 
+        if (token !== lastScanResult?.profile_token || language !== currentLanguage) return;
         if (data.error) {
             container.innerHTML = renderError(data.error.includes("API") ? t("errorApiKey") : data.error);
             return;
         }
+        if (token !== lastScanResult?.profile_token || language !== currentLanguage) return;
         renderPhishingScenarios(data.scenarios, container);
+        showMode(container, data.mode);
     } catch (err) {
+        if (token !== lastScanResult?.profile_token || language !== currentLanguage) return;
         container.innerHTML = renderError(err.message);
     }
 }
@@ -359,6 +412,7 @@ async function generatePhishingScenarios() {
 function renderPhishingScenarios(data, container) {
     var scenarios = data.scenarios || [];
     var tips = data.general_tips || [];
+    quizAnswers = scenarios.map(s => s.is_scam !== false);
 
     var html = '<div class="phish-score" id="phishScoreCard">' +
         '<div class="ps-val" id="phishScoreVal">0/' + scenarios.length + '</div>' +
@@ -370,38 +424,38 @@ function renderPhishingScenarios(data, container) {
         var icon = typeIcons[scenario.type] || "message";
         html += '<div class="scenario" id="scenario-' + idx + '">' +
             '<div class="scenario-head">' +
-            '<div class="sc-type ' + scenario.type + '"><i class="ti ti-' + icon + '"></i> ' +
-            (scenario.type_label || scenario.type.toUpperCase()) + '</div>' +
-            '<span class="sc-badge">Scenario ' + (idx + 1) + '</span></div>';
+            '<div class="sc-type ' + esc(scenario.type) + '"><i class="ti ti-' + esc(icon) + '"></i> ' +
+            esc(scenario.type_label || String(scenario.type).toUpperCase()) + '</div>' +
+            '<span class="sc-badge">' + t('scenario') + ' ' + (idx + 1) + '</span></div>';
 
         html += '<div class="sc-message">' +
-            '<div class="msg-from">' + (scenario.sender || "Inconnu") + '</div>';
-        if (scenario.subject) html += '<div class="msg-subj">' + scenario.subject + '</div>';
-        html += (scenario.content || "") + '</div>';
+            '<div class="msg-from">' + esc((scenario.sender || "Inconnu")) + '</div>';
+        if (scenario.subject) html += '<div class="msg-subj">' + esc(scenario.subject) + '</div>';
+        html += esc(scenario.content || "") + '</div>';
 
         html += '<div class="quiz-bar" id="quiz-' + idx + '">' +
             '<span class="quiz-q">' + t("isThisScam") + '</span>' +
             '<div class="quiz-btns">' +
-            '<button class="qbtn qbtn-scam" onclick="answerQuiz(' + idx + ',true)">' + t("btnScam") + '</button>' +
-            '<button class="qbtn qbtn-legit" onclick="answerQuiz(' + idx + ',false)">' + t("btnLegit") + '</button>' +
+            '<button class="qbtn qbtn-scam" data-action="quiz" data-index="' + idx + '" data-answer="true">' + t("btnScam") + '</button>' +
+            '<button class="qbtn qbtn-legit" data-action="quiz" data-index="' + idx + '" data-answer="false">' + t("btnLegit") + '</button>' +
             '</div></div>';
 
         html += '<div class="sc-flags" id="flags-' + idx + '" style="display:none">' +
             '<h4><i class="ti ti-alert-triangle"></i> ' + t("redFlags") + '</h4>';
         (scenario.red_flags || []).forEach(function(flag, fi) {
             html += '<div class="flag"><div class="flag-n">' + (fi + 1) + '</div>' +
-                '<div class="flag-body"><strong>' + (flag.flag || "") + '</strong>' +
-                '<span>' + (flag.explanation || "") + '</span></div></div>';
+                '<div class="flag-body"><strong>' + esc((flag.flag || "")) + '</strong>' +
+                '<span>' + esc((flag.explanation || "")) + '</span></div></div>';
         });
         html += '</div>';
 
         if (scenario.technique) {
             html += '<div class="sc-technique" id="tech-' + idx + '" style="display:none">' +
-                '<strong><i class="ti ti-bulb"></i> ' + t("technique") + ':</strong> ' + scenario.technique + '</div>';
+                '<strong><i class="ti ti-bulb"></i> ' + t("technique") + ':</strong> ' + esc(scenario.technique) + '</div>';
         }
         if (scenario.correct_action) {
             html += '<div class="sc-action" id="act-' + idx + '" style="display:none">' +
-                '<strong><i class="ti ti-check"></i> ' + t("correctAction") + ':</strong> ' + scenario.correct_action + '</div>';
+                '<strong><i class="ti ti-check"></i> ' + t("correctAction") + ':</strong> ' + esc(scenario.correct_action) + '</div>';
         }
 
         html += '</div>';
@@ -410,7 +464,7 @@ function renderPhishingScenarios(data, container) {
     if (tips.length > 0) {
         html += '<div class="gen-tips"><h3><i class="ti ti-bulb"></i> ' + t("generalTips") + '</h3>';
         tips.forEach(function(tip) {
-            html += '<div class="tip-row"><i class="ti ti-check"></i><span>' + tip + '</span></div>';
+            html += '<div class="tip-row"><i class="ti ti-check"></i><span>' + esc(tip) + '</span></div>';
         });
         html += '</div>';
     }
@@ -419,8 +473,11 @@ function renderPhishingScenarios(data, container) {
 }
 
 function answerQuiz(idx, saidScam) {
+    var target = document.getElementById("quiz-" + idx);
+    if (!target || target.dataset.answered) return;
+    target.dataset.answered = "true";
     phishingScore.total++;
-    var isCorrect = saidScam;
+    var isCorrect = saidScam === quizAnswers[idx];
     if (isCorrect) phishingScore.correct++;
 
     var quiz = document.getElementById("quiz-" + idx);
@@ -433,7 +490,7 @@ function answerQuiz(idx, saidScam) {
         quiz.style.borderColor = isCorrect ? "rgba(34,197,94,.3)" : "rgba(239,68,68,.3)";
         quiz.innerHTML = '<span class="quiz-q" style="color:' + (isCorrect ? "#22C55E" : "#EF4444") + '">' +
             '<i class="ti ti-' + (isCorrect ? 'check' : 'x') + '"></i> ' +
-            (isCorrect ? t("correctScam") : t("incorrectLegit")) + '</span>';
+            (quizAnswers[idx] ? (isCorrect ? t("correctScam") : t("incorrectLegit")) : (currentLanguage === "ar" ? (isCorrect ? "صحيح، هذه رسالة سليمة في المثال." : "هذه رسالة سليمة في المثال.") : (isCorrect ? "Correct ! Ce message est légitime dans cet exemple." : "Ce message est légitime dans cet exemple."))) + '</span>';
     }
     if (flags) flags.style.display = "block";
     if (tech) tech.style.display = "block";
@@ -441,7 +498,7 @@ function answerQuiz(idx, saidScam) {
 
     var scoreEl = document.getElementById("phishScoreVal");
     if (scoreEl) {
-        scoreEl.textContent = phishingScore.correct + "/" + phishingScore.total;
+        scoreEl.textContent = phishingScore.correct + "/" + quizAnswers.length;
         scoreEl.style.color = phishingScore.correct === phishingScore.total ? "#22C55E" : "#EF4444";
     }
 }
@@ -450,6 +507,7 @@ async function loadStats() {
     try {
         var res = await fetch("/api/stats");
         var stats = await res.json();
+        if (!res.ok) throw new Error("Stats unavailable");
         var totalEl = document.getElementById("statTotal");
         var criticalEl = document.getElementById("statCritical");
         if (totalEl) animateNumber(totalEl, stats.total_records);
@@ -475,11 +533,18 @@ function capitalize(str) {
     return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
 }
 
+function showMode(container, mode) {
+    var note = document.createElement("p");
+    note.className = "scan-note";
+    note.textContent = mode === "ai" ? (currentLanguage === "ar" ? "محتوى مولد بالذكاء الاصطناعي" : "Contenu généré par IA") : (currentLanguage === "ar" ? "وضع تجريبي بدون الذكاء الاصطناعي" : "Mode démonstration — contenu prédéfini, sans IA");
+    container.prepend(note);
+}
+
 function renderError(message) {
     return '<div class="error-state">' +
         '<i class="ti ti-alert-circle"></i>' +
         '<h3>' + t("errorTitle") + '</h3>' +
-        '<p>' + message + '</p></div>';
+        '<p>' + esc(message) + '</p></div>';
 }
 
 document.addEventListener("DOMContentLoaded", function() {
@@ -489,5 +554,71 @@ document.addEventListener("DOMContentLoaded", function() {
         scanInput.addEventListener("keydown", function(e) {
             if (e.key === "Enter") performScan();
         });
+    }
+});
+
+function renderRoadmap(profile, container) {
+    const ar = currentLanguage === "ar";
+    const cats = new Set(profile.all_exposed_categories || []);
+    const tasks = [
+        [ar ? "تأمين الحسابات بكلمات مرور فريدة والمصادقة الثنائية" : "Sécuriser les comptes avec des mots de passe uniques et la double authentification", ar ? "اليوم" : "Aujourd’hui"],
+        [ar ? "التحقق من أي طلب غير متوقع عبر قناة رسمية" : "Vérifier toute demande inattendue par un canal officiel", ar ? "اليوم" : "Aujourd’hui"]
+    ];
+    if (cats.has("bank_account") || cats.has("salary")) tasks.push([ar ? "مراجعة التنبيهات البنكية والتواصل مع البنك عند الاشتباه" : "Vérifier les alertes bancaires et contacter sa banque en cas de doute", ar ? "اليوم" : "Aujourd’hui"]);
+    if (cats.has("cin") || cats.has("birth_date")) tasks.push([ar ? "مراقبة محاولات انتحال الهوية وحفظ الأدلة" : "Surveiller les tentatives d’usurpation d’identité et conserver les preuves", ar ? "هذا الأسبوع" : "Cette semaine"]);
+    if (cats.has("email") || cats.has("phone")) tasks.push([ar ? "مراجعة إعدادات استرداد الحساب وتنبيهات الاتصال" : "Vérifier les options de récupération et les alertes de connexion", ar ? "هذا الأسبوع" : "Cette semaine"]);
+    tasks.push([ar ? "مراجعة إرشادات الجهات الرسمية" : "Consulter les recommandations des autorités officielles", ar ? "هذا الأسبوع" : "Cette semaine"]);
+    const panel = document.createElement("section");
+    panel.className = "glass-card recovery-roadmap";
+    const title = document.createElement("h3");
+    title.textContent = ar ? "مسار التعافي الشخصي" : "Mon parcours de récupération";
+    const desc = document.createElement("p");
+    desc.textContent = ar ? "تمرين اصطناعي: الإنجاز لا يعني انخفاض الخطر الحقيقي." : "Exercice synthétique : la progression mesure les actions déclarées, pas une réduction réelle du risque.";
+    const count = document.createElement("p");
+    count.setAttribute("aria-live","polite");
+    const progress = document.createElement("progress");
+    progress.max = tasks.length; progress.value = 0;
+    progress.setAttribute("aria-label",ar ? "التقدم" : "Progression des actions");
+    panel.append(title,desc,count,progress);
+    const checks = [];
+    tasks.forEach(([task,when]) => {
+        const label = document.createElement("label");
+        label.className = "recovery-task";
+        const cb = document.createElement("input"); cb.type = "checkbox";
+        checks.push(cb);
+        const span = document.createElement("span"); span.textContent = when + " — " + task;
+        label.append(cb,span); panel.append(label);
+        cb.addEventListener("change",update);
+    });
+    function update() {
+        progress.value = checks.filter(c => c.checked).length;
+        count.textContent = progress.value + " / " + tasks.length + (ar ? " إجراءات مكتملة" : " actions réalisées");
+    }
+    update();
+    const download = document.createElement("button"); download.className = "btn-secondary";
+    download.textContent = ar ? "تنزيل ملخص الاستجابة" : "Télécharger mon bilan de réponse";
+    download.addEventListener("click", () => {
+        const lines = ["WIQAYA — Simulation / Démonstration",new Date().toISOString(),"Score initial illustratif / illustrative score: "+profile.risk_score+"/100","Actions: "+progress.value+"/"+tasks.length,"",...tasks.map(([task,when],i)=>(checks[i].checked?"[x] ":"[ ] ")+when+" — "+task),"","No real breach verified. No personal identifiers included."];
+        const url = URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/plain;charset=utf-8"}));
+        const link = document.createElement("a"); link.href=url; link.download="wiqaya-recovery-demo.txt"; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+    });
+    panel.append(download); container.append(panel);
+}
+
+document.addEventListener("click",event=>{
+    const el=event.target.closest("[data-action]");
+    if (!el) return;
+    const action=el.dataset.action, value=el.dataset.target;
+    if (el.tagName==="A") event.preventDefault();
+    if(action==="screen" && ["landing","scanner","plan","phishing"].includes(value)) showScreen(value);
+    else if(action==="language") setLanguage(value);
+    else if(action==="scan-type" && ["cin","email"].includes(value)) setScanType(value);
+    else if(action==="scan") performScan();
+    else if(action==="demo") loadDemoCIN();
+    else if(action==="quiz") answerQuiz(Number(el.dataset.index),el.dataset.answer==="true");
+});
+document.addEventListener("keydown",event=>{
+    if ((event.key==="Enter" || event.key===" ") && event.target.matches('[role="button"][data-action]')) {
+        event.preventDefault(); event.target.click();
     }
 });

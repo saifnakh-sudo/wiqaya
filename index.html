@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Kufi+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/tabler-icons.min.css">
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
@@ -20,7 +20,7 @@
 
 <nav class="navbar" id="navbar">
     <div class="nav-inner">
-        <div class="nav-brand" onclick="showScreen('landing')">
+        <div class="nav-brand" role="button" tabindex="0" data-action="screen" data-target="landing">
             <div class="brand-shield">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 2l7 4v6c0 5.25-3.5 9.74-7 11-3.5-1.26-7-5.75-7-11V6l7-4z"/>
@@ -31,14 +31,14 @@
             <span class="brand-ar">وقاية</span>
         </div>
         <div class="nav-links" id="navLinks">
-            <a href="#" class="nav-link active" data-screen="landing" onclick="showScreen('landing')"><i class="ti ti-home"></i><span>Accueil</span></a>
-            <a href="#" class="nav-link" data-screen="scanner" onclick="showScreen('scanner')"><i class="ti ti-radar-2"></i><span>Scanner</span></a>
-            <a href="#" class="nav-link" data-screen="plan" onclick="showScreen('plan')"><i class="ti ti-shield-check"></i><span>Protection</span></a>
-            <a href="#" class="nav-link" data-screen="phishing" onclick="showScreen('phishing')"><i class="ti ti-fish-hook"></i><span>Simulateur</span></a>
+            <a href="#" class="nav-link active" data-screen="landing" data-action="screen" data-target="landing"><i class="ti ti-home"></i><span>Accueil</span></a>
+            <a href="#" class="nav-link" data-screen="scanner" data-action="screen" data-target="scanner"><i class="ti ti-radar-2"></i><span>Scanner</span></a>
+            <a href="#" class="nav-link" data-screen="plan" data-action="screen" data-target="plan"><i class="ti ti-shield-check"></i><span>Protection</span></a>
+            <a href="#" class="nav-link" data-screen="phishing" data-action="screen" data-target="phishing"><i class="ti ti-fish-hook"></i><span>Simulateur</span></a>
         </div>
         <div class="nav-lang">
-            <button class="lang-btn active" onclick="setLanguage('fr')">FR</button>
-            <button class="lang-btn" onclick="setLanguage('ar')">عربي</button>
+            <button class="lang-btn active" data-action="language" data-target="fr">FR</button>
+            <button class="lang-btn" data-action="language" data-target="ar">عربي</button>
         </div>
     </div>
 </nav>
@@ -50,7 +50,7 @@
         <div class="hero-content">
             <div class="hero-badge anim-up" style="--d:.1s">
                 <span class="pulse-dot"></span>
-                Youth Nexus Cyber AI Challenge -- 1ere Edition
+                Prototype de cybersécurité — Démonstration
             </div>
             <h1 class="hero-title anim-up" style="--d:.2s">
                 <span class="title-large">WIQAYA</span>
@@ -60,8 +60,7 @@
                 Bouclier d'Identite Post-Fuite<br>Alimente par l'Intelligence Artificielle
             </p>
             <p class="hero-desc anim-up" style="--d:.4s">
-                Suite aux cyberattaques contre la <strong>CNSS</strong> et l'<strong>OFPPT</strong>,
-                des millions de citoyens marocains sont exposes. WIQAYA vous aide a verifier, comprendre et vous proteger.
+                Inspiré des risques de fuite de données au Maroc, WIQAYA illustre comment comprendre une exposition simulée et mieux se protéger.
             </p>
             <div class="hero-stats anim-up" style="--d:.5s">
                 <div class="hstat">
@@ -76,11 +75,11 @@
                 <div class="hstat-sep"></div>
                 <div class="hstat">
                     <span class="hstat-val">2</span>
-                    <span class="hstat-lbl">Fuites couvertes</span>
+                    <span class="hstat-lbl">Sources simulées</span>
                 </div>
             </div>
             <div class="hero-cta anim-up" style="--d:.6s">
-                <button class="btn-hero" onclick="showScreen('scanner')">
+                <button class="btn-hero" data-action="screen" data-target="scanner">
                     <span class="btn-hero-glow"></span>
                     <i class="ti ti-radar-2"></i>
                     Verifier mon exposition
@@ -90,11 +89,11 @@
         </div>
         <div class="float-card fc-1">
             <div class="fc-icon fc-red"><i class="ti ti-alert-triangle"></i></div>
-            <div class="fc-text"><strong>CNSS Breach</strong><span>~2M citoyens exposes</span></div>
+            <div class="fc-text"><strong>CNSS Breach</strong><span>Cas simulé</span></div>
         </div>
         <div class="float-card fc-2">
             <div class="fc-icon fc-orange"><i class="ti ti-database-off"></i></div>
-            <div class="fc-text"><strong>OFPPT Breach</strong><span>400K+ etudiants</span></div>
+            <div class="fc-text"><strong>OFPPT Breach</strong><span>Cas simulé</span></div>
         </div>
     </div>
 
@@ -104,21 +103,21 @@
             <h2>Trois modules de protection</h2>
         </div>
         <div class="modules-grid">
-            <div class="mod-card" onclick="showScreen('scanner')">
+            <div class="mod-card" role="button" tabindex="0" data-action="screen" data-target="scanner">
                 <span class="mod-num">01</span>
                 <div class="mod-icon mi-scan"><i class="ti ti-radar-2"></i></div>
                 <h3>Scanner d'Exposition</h3>
-                <p>Verifiez si votre CIN ou email figure dans les fuites CNSS/OFPPT. Score de risque instantane avec detail des donnees exposees.</p>
+                <p>Testez un identifiant fictif dans une base de démonstration. Score de risque instantane avec detail des donnees exposees.</p>
                 <span class="mod-arrow"><i class="ti ti-arrow-right"></i></span>
             </div>
-            <div class="mod-card" onclick="showScreen('plan')">
+            <div class="mod-card" role="button" tabindex="0" data-action="screen" data-target="plan">
                 <span class="mod-num">02</span>
                 <div class="mod-icon mi-plan"><i class="ti ti-shield-check"></i></div>
                 <h3>Plan de Protection IA</h3>
-                <p>Plan d'action personnalise genere par GPT-4o, aligne sur les lois marocaines 09-08 et 05-20.</p>
+                <p>Plan d’action personnalisé (IA ou démonstration), aligne sur les lois marocaines 09-08 et 05-20.</p>
                 <span class="mod-arrow"><i class="ti ti-arrow-right"></i></span>
             </div>
-            <div class="mod-card" onclick="showScreen('phishing')">
+            <div class="mod-card" role="button" tabindex="0" data-action="screen" data-target="phishing">
                 <span class="mod-num">03</span>
                 <div class="mod-icon mi-phish"><i class="ti ti-fish-hook"></i></div>
                 <h3>Simulateur de Phishing</h3>
@@ -135,7 +134,7 @@
         </div>
         <div class="info-item">
             <i class="ti ti-brain"></i>
-            <div><strong>Alimente par l'IA</strong><span>OpenAI GPT-4o en temps reel</span></div>
+            <div><strong>Alimente par l'IA</strong><span>GPT-4o si configuré ; mode démo sinon</span></div>
         </div>
         <div class="info-item">
             <i class="ti ti-lock"></i>
@@ -149,26 +148,26 @@
         <div class="screen-head">
             <div class="mbadge mb-scan"><span>01</span> Scanner d'Exposition</div>
             <h1><i class="ti ti-radar-2"></i> Verifiez votre exposition</h1>
-            <p>Recherchez votre CIN ou email dans notre base de donnees des fuites CNSS et OFPPT.</p>
+            <p>Démonstration uniquement : ne saisissez aucune donnée réelle. Utilisez un identifiant DEMO ou une adresse example.invalid.</p>
         </div>
         <div class="scan-card glass-card">
             <div class="scan-tabs">
-                <button class="stab active" onclick="setScanType('cin')" id="tabCin"><i class="ti ti-id"></i> Numero CIN</button>
-                <button class="stab" onclick="setScanType('email')" id="tabEmail"><i class="ti ti-mail"></i> Adresse Email</button>
+                <button class="stab active" data-action="scan-type" data-target="cin" id="tabCin"><i class="ti ti-id"></i> Numero CIN</button>
+                <button class="stab" data-action="scan-type" data-target="email" id="tabEmail"><i class="ti ti-mail"></i> Adresse Email</button>
             </div>
             <div class="scan-row">
                 <div class="scan-field">
                     <i class="ti ti-search sf-icon"></i>
-                    <input type="text" id="scanInput" placeholder="Entrez votre numero CIN (ex: AB123456)" autocomplete="off" spellcheck="false">
+                    <input type="text" id="scanInput" placeholder="Identifiant fictif (ex: DEMO000001)" maxlength="96" aria-label="Identifiant de démonstration" autocomplete="off" spellcheck="false">
                 </div>
-                <button class="btn-primary btn-analyze" onclick="performScan()" id="scanBtn">Analyser <i class="ti ti-arrow-right"></i></button>
+                <button class="btn-primary btn-analyze" data-action="scan" id="scanBtn">Analyser <i class="ti ti-arrow-right"></i></button>
             </div>
             <div class="scan-foot">
-                <button class="btn-demo" onclick="loadDemoCIN()"><i class="ti ti-flask"></i> Charger un CIN de demo</button>
-                <span class="scan-note"><i class="ti ti-info-circle"></i> Donnees synthetiques</span>
+                <button class="btn-demo" data-action="demo"><i class="ti ti-flask"></i> Charger un CIN de demo</button>
+                <span class="scan-note"><i class="ti ti-info-circle"></i> Données synthétiques uniquement</span>
             </div>
         </div>
-        <div id="scanResults" class="scan-results hidden"></div>
+        <div id="scanResults" aria-live="polite" class="scan-results hidden"></div>
     </div>
 </section>
 
@@ -179,12 +178,12 @@
             <h1><i class="ti ti-shield-check"></i> Votre plan personnalise</h1>
             <p>L'IA genere un plan d'action adapte a votre profil, base sur le cadre juridique marocain.</p>
         </div>
-        <div id="planContent">
+        <div id="planContent" aria-live="polite">
             <div class="empty-state glass-card">
                 <div class="empty-ic"><i class="ti ti-shield-off"></i></div>
                 <h3>Aucun profil de risque</h3>
                 <p>Effectuez d'abord un scan pour obtenir votre profil de risque.</p>
-                <button class="btn-primary" onclick="showScreen('scanner')"><i class="ti ti-radar-2"></i> Aller au Scanner</button>
+                <button class="btn-primary" data-action="screen" data-target="scanner"><i class="ti ti-radar-2"></i> Aller au Scanner</button>
             </div>
         </div>
     </div>
@@ -197,12 +196,12 @@
             <h1><i class="ti ti-fish-hook"></i> Detectez les arnaques</h1>
             <p>Scenarios de phishing realistes bases sur vos donnees exposees. Testez vos reflexes!</p>
         </div>
-        <div id="phishingContent">
+        <div id="phishingContent" aria-live="polite">
             <div class="empty-state glass-card">
                 <div class="empty-ic"><i class="ti ti-fish-hook"></i></div>
                 <h3>Aucun profil de risque</h3>
                 <p>Effectuez d'abord un scan pour obtenir votre profil de risque.</p>
-                <button class="btn-primary" onclick="showScreen('scanner')"><i class="ti ti-radar-2"></i> Aller au Scanner</button>
+                <button class="btn-primary" data-action="screen" data-target="scanner"><i class="ti ti-radar-2"></i> Aller au Scanner</button>
             </div>
         </div>
     </div>
@@ -215,7 +214,7 @@
             WIQAYA
         </div>
         <span class="footer-sep">--</span>
-        <span>Youth Nexus Cyber AI Challenge -- ENSA Kenitra x CMRPI -- Mai 2026</span>
+        <span>Ahmed Saifeddine Nakhli / LUMIVYN LTD — 2026</span>
     </div>
 </footer>
 
