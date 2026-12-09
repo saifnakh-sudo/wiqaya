@@ -95,33 +95,24 @@ DATA_CATEGORIES = {
 }
 
 
+_counter = 0
+
 def generate_cin():
-    letters = random.choice(["A", "B", "BE", "BH", "BJ", "BK", "C", "D",
-                              "DA", "E", "EE", "F", "G", "H", "I", "J",
-                              "K", "L", "M", "N", "P", "Q", "R", "S", "T",
-                              "U", "V", "W", "X", "Z"])
-    numbers = random.randint(100000, 999999)
-    return f"{letters}{numbers}"
+    global _counter
+    _counter += 1
+    return f"DEMO{_counter:06d}"
 
 
 def generate_phone():
-    prefixes = ["0661", "0662", "0668", "0670", "0671", "0672",
-                "0700", "0708", "0610", "0611", "0612", "0613"]
-    return f"{random.choice(prefixes)}{random.randint(100000, 999999)}"
+    return None
 
 
 def generate_email(first, last):
-    domains = ["gmail.com", "yahoo.fr", "hotmail.com", "outlook.com",
-               "live.fr", "hotmail.fr", "yahoo.com"]
-    sep = random.choice([".", "_", ""])
-    num = random.choice(["", str(random.randint(1, 99)), str(random.randint(1990, 2005))])
-    first_clean = first.lower().replace(" ", "")
-    last_clean = last.lower().replace(" ", "")
-    return f"{first_clean}{sep}{last_clean}{num}@{random.choice(domains)}"
+    return f"demo{_counter:06d}@example.invalid"
 
 
 def generate_bank_account():
-    return f"{random.randint(100, 999)}{random.randint(100, 999)}{random.randint(1000000000, 9999999999)}{random.randint(10, 99)}"
+    return None
 
 
 def generate_salary():
@@ -323,6 +314,11 @@ def build_lookup_index(conn):
 
 
 def main():
+    global _counter
+    _counter = 0
+    random.seed(2026)
+    if os.path.exists(DB_PATH) and "--reset-demo" not in __import__("sys").argv:
+        raise SystemExit("Database exists. Use --reset-demo only to regenerate the synthetic database.")
     print("WIQAYA -- Seeding synthetic breach database...")
     print()
     conn = create_database()
@@ -336,12 +332,12 @@ def main():
     total = c.fetchone()[0]
     c.execute("SELECT AVG(risk_score) FROM breach_records")
     avg_risk = c.fetchone()[0]
-    c.execute("SELECT COUNT(*) FROM breach_records WHERE risk_score >= 70")
+    c.execute("SELECT COUNT(*) FROM breach_records WHERE risk_score >= 50")
     high_risk = c.fetchone()[0]
 
     print(f"Database ready: {total} records")
     print(f"   Average risk score: {avg_risk:.1f}/100")
-    print(f"   High risk (>=70): {high_risk} records")
+    print(f"   High risk (>=50): {high_risk} records")
     print(f"   File: {DB_PATH}")
 
     conn.close()

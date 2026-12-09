@@ -50,7 +50,7 @@
         <div class="hero-content">
             <div class="hero-badge anim-up" style="--d:.1s">
                 <span class="pulse-dot"></span>
-                Youth Nexus Cyber AI Challenge -- 1ere Edition
+                Prototype de cybersécurité — Démonstration
             </div>
             <h1 class="hero-title anim-up" style="--d:.2s">
                 <span class="title-large">WIQAYA</span>
@@ -60,8 +60,7 @@
                 Bouclier d'Identite Post-Fuite<br>Alimente par l'Intelligence Artificielle
             </p>
             <p class="hero-desc anim-up" style="--d:.4s">
-                Suite aux cyberattaques contre la <strong>CNSS</strong> et l'<strong>OFPPT</strong>,
-                des millions de citoyens marocains sont exposes. WIQAYA vous aide a verifier, comprendre et vous proteger.
+                Inspiré des risques de fuite de données au Maroc, WIQAYA illustre comment comprendre une exposition simulée et mieux se protéger.
             </p>
             <div class="hero-stats anim-up" style="--d:.5s">
                 <div class="hstat">
@@ -76,7 +75,7 @@
                 <div class="hstat-sep"></div>
                 <div class="hstat">
                     <span class="hstat-val">2</span>
-                    <span class="hstat-lbl">Fuites couvertes</span>
+                    <span class="hstat-lbl">Sources simulées</span>
                 </div>
             </div>
             <div class="hero-cta anim-up" style="--d:.6s">
@@ -90,11 +89,11 @@
         </div>
         <div class="float-card fc-1">
             <div class="fc-icon fc-red"><i class="ti ti-alert-triangle"></i></div>
-            <div class="fc-text"><strong>CNSS Breach</strong><span>~2M citoyens exposes</span></div>
+            <div class="fc-text"><strong>CNSS Breach</strong><span>Cas simulé</span></div>
         </div>
         <div class="float-card fc-2">
             <div class="fc-icon fc-orange"><i class="ti ti-database-off"></i></div>
-            <div class="fc-text"><strong>OFPPT Breach</strong><span>400K+ etudiants</span></div>
+            <div class="fc-text"><strong>OFPPT Breach</strong><span>Cas simulé</span></div>
         </div>
     </div>
 
@@ -108,14 +107,14 @@
                 <span class="mod-num">01</span>
                 <div class="mod-icon mi-scan"><i class="ti ti-radar-2"></i></div>
                 <h3>Scanner d'Exposition</h3>
-                <p>Verifiez si votre CIN ou email figure dans les fuites CNSS/OFPPT. Score de risque instantane avec detail des donnees exposees.</p>
+                <p>Testez un identifiant fictif dans une base de démonstration. Score de risque instantane avec detail des donnees exposees.</p>
                 <span class="mod-arrow"><i class="ti ti-arrow-right"></i></span>
             </div>
             <div class="mod-card" onclick="showScreen('plan')">
                 <span class="mod-num">02</span>
                 <div class="mod-icon mi-plan"><i class="ti ti-shield-check"></i></div>
                 <h3>Plan de Protection IA</h3>
-                <p>Plan d'action personnalise genere par GPT-4o, aligne sur les lois marocaines 09-08 et 05-20.</p>
+                <p>Plan d’action personnalisé (IA ou démonstration), aligne sur les lois marocaines 09-08 et 05-20.</p>
                 <span class="mod-arrow"><i class="ti ti-arrow-right"></i></span>
             </div>
             <div class="mod-card" onclick="showScreen('phishing')">
@@ -135,7 +134,7 @@
         </div>
         <div class="info-item">
             <i class="ti ti-brain"></i>
-            <div><strong>Alimente par l'IA</strong><span>OpenAI GPT-4o en temps reel</span></div>
+            <div><strong>Alimente par l'IA</strong><span>GPT-4o si configuré ; mode démo sinon</span></div>
         </div>
         <div class="info-item">
             <i class="ti ti-lock"></i>
@@ -149,7 +148,7 @@
         <div class="screen-head">
             <div class="mbadge mb-scan"><span>01</span> Scanner d'Exposition</div>
             <h1><i class="ti ti-radar-2"></i> Verifiez votre exposition</h1>
-            <p>Recherchez votre CIN ou email dans notre base de donnees des fuites CNSS et OFPPT.</p>
+            <p>Démonstration uniquement : ne saisissez aucune donnée réelle. Utilisez un identifiant DEMO ou une adresse example.invalid.</p>
         </div>
         <div class="scan-card glass-card">
             <div class="scan-tabs">
@@ -159,13 +158,13 @@
             <div class="scan-row">
                 <div class="scan-field">
                     <i class="ti ti-search sf-icon"></i>
-                    <input type="text" id="scanInput" placeholder="Entrez votre numero CIN (ex: AB123456)" autocomplete="off" spellcheck="false">
+                    <input type="text" id="scanInput" placeholder="Identifiant fictif (ex: DEMO000001)" maxlength="96" aria-label="Identifiant de démonstration" autocomplete="off" spellcheck="false">
                 </div>
                 <button class="btn-primary btn-analyze" onclick="performScan()" id="scanBtn">Analyser <i class="ti ti-arrow-right"></i></button>
             </div>
             <div class="scan-foot">
                 <button class="btn-demo" onclick="loadDemoCIN()"><i class="ti ti-flask"></i> Charger un CIN de demo</button>
-                <span class="scan-note"><i class="ti ti-info-circle"></i> Donnees synthetiques</span>
+                <span class="scan-note"><i class="ti ti-info-circle"></i> Données synthétiques uniquement</span>
             </div>
         </div>
         <div id="scanResults" class="scan-results hidden"></div>
@@ -215,7 +214,7 @@
             WIQAYA
         </div>
         <span class="footer-sep">--</span>
-        <span>Youth Nexus Cyber AI Challenge -- ENSA Kenitra x CMRPI -- Mai 2026</span>
+        <span>Ahmed Saifeddine Nakhli / LUMIVYN LTD — 2026</span>
     </div>
 </footer>
 

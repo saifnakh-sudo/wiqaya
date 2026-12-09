@@ -1,0 +1,5 @@
+# Competition hardening review
+
+Scope: source review of original eight files. Original main preserved. Changes: local-only Flask development server, explicit asset routes, synthetic-only identifiers, signed short-lived risk metadata, JSON validation, request limits, rate limits, no-store headers, generic errors, HTML escaping for AI content, official resource allowlist, demo fallback, deterministic seed, explicit reset, removal of prior competition branding, regression tests. Copyright unchanged.
+
+Remaining: run CI and browser checks; live AI output requires a configured key; complete Arabic localization, balanced legitimate-vs-scam quiz, dependency lock and vulnerability scan, remove inline handlers for strict CSP, replace external fonts/icons with vetted local assets, distributed rate limiting and production server if deployed. Legal claims must be verified before public presentation. No actual breach lookup is provided. Current rate limiting is process-local, not production protection. Risk scores are illustrative heuristics, not calibrated probabilities.

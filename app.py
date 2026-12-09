@@ -7,11 +7,76 @@ import os
 import json
 import sqlite3
 import hashlib
-from datetime import datetime
-from flask import Flask, render_template, request, jsonify
+import re
+import time
+from collections import defaultdict, deque
+from threading import Lock
+from contextlib import closing
+from itsdangerous import URLSafeTimedSerializer, BadSignature
+from flask import Flask, render_template, request, jsonify, send_from_directory
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.urandom(24)
+app.config.update(SECRET_KEY=os.environ.get("WIQAYA_SECRET_KEY") or os.urandom(32), MAX_CONTENT_LENGTH=16384)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+limits = defaultdict(deque)
+limit_lock = Lock()
+
+@app.before_request
+def protect_api():
+    if not request.path.startswith("/api/"):
+        return
+    if request.method == "POST" and not request.is_json:
+        return jsonify(error="JSON requis"), 415
+    now = time.monotonic()
+    key = (request.remote_addr or "local", request.path)
+    limit = 8 if request.path in ("/api/protection-plan", "/api/phishing-simulator") else 60
+    with limit_lock:
+        for old in list(limits):
+            if not limits[old] or now - limits[old][-1] >= 60:
+                del limits[old]
+        if len(limits) >= 10000 and key not in limits:
+            return jsonify(error="Service temporairement occupé"), 429
+        queue = limits[key]
+        while queue and now - queue[0] >= 60:
+            queue.popleft()
+        if len(queue) >= limit:
+            return jsonify(error="Trop de requêtes; réessayez dans une minute"), 429
+        queue.append(now)
+
+@app.after_request
+def security_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    if request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+@app.errorhandler(413)
+def too_large(_):
+    return jsonify(error="Requête trop volumineuse"), 413
+
+@app.errorhandler(sqlite3.Error)
+def database_error(_):
+    return jsonify(error="Base de démonstration indisponible. Lancez seed_database.py."), 503
+
+def read_payload():
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+def signer():
+    return URLSafeTimedSerializer(app.config["SECRET_KEY"], salt="wiqaya-demo-profile-v1")
+
+def trusted_profile(data):
+    token = data.get("profile_token")
+    if not isinstance(token, str):
+        return None
+    try:
+        return signer().loads(token, max_age=900)
+    except BadSignature:
+        return None
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "wiqaya.db")
 
@@ -19,11 +84,11 @@ OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 
 def get_openai_client():
     from openai import OpenAI
-    return OpenAI(api_key=OPENAI_API_KEY)
+    return OpenAI(api_key=OPENAI_API_KEY, timeout=20.0, max_retries=0)
 
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -81,19 +146,14 @@ def build_exposure_report(records):
                 for cat in categories if cat in CATEGORY_LABELS
             ],
             "risk_score": record["risk_score"],
-            "city": record["city"],
         }
 
         if record["breach_source"] == "CNSS":
             breach_info["context_fr"] = "Fuite de la Caisse Nationale de Securite Sociale (avril 2025)"
             breach_info["context_ar"] = "تسريب الصندوق الوطني للضمان الاجتماعي (أبريل 2025)"
-            if record["employer"]:
-                breach_info["employer"] = record["employer"]
         elif record["breach_source"] == "OFPPT":
             breach_info["context_fr"] = "Fuite de l'OFPPT (avril 2026)"
             breach_info["context_ar"] = "تسريب مكتب التكوين المهني (أبريل 2026)"
-            if record["filiere"]:
-                breach_info["filiere"] = record["filiere"]
 
         breaches.append(breach_info)
 
@@ -103,10 +163,10 @@ def build_exposure_report(records):
         "found": True,
         "total_breaches": len(breaches),
         "breaches": breaches,
-        "all_exposed_categories": list(all_categories),
+        "all_exposed_categories": sorted(all_categories),
         "category_details": [
             {**CATEGORY_LABELS.get(cat, {}), "key": cat}
-            for cat in all_categories if cat in CATEGORY_LABELS
+            for cat in sorted(all_categories) if cat in CATEGORY_LABELS
         ],
         "risk_score": max_risk,
         "risk": risk,
@@ -122,7 +182,7 @@ CONTEXTE JURIDIQUE MAROCAIN:
 - La DGSSI (Direction Generale de la Securite des Systemes d'Information) est l'autorite nationale de cybersecurite
 - Le maCERT est le centre de veille, detection et reponse aux attaques informatiques
 
-PROCEDURES CONCRETES AU MAROC:
+PROCEDURES CONCRETES AU MAROC (à vérifier auprès des sites officiels; ne pas inventer de coordonnées ni donner de conseil juridique définitif):
 - Plainte CNDP: formulaire en ligne sur www.cndp.ma ou par courrier au 15, Avenue Annakhil, Hay Riad, Rabat
 - Signalement DGSSI: via le portail www.dgssi.gov.ma
 - Depot de plainte police: Brigade Nationale de la Police Judiciaire (BNPJ) - section cybercriminalite
@@ -172,7 +232,7 @@ POUR CHAQUE SCENARIO:
 - Explique la technique utilisee par le fraudeur
 - Donne le comportement correct a adopter
 
-IMPORTANT: Les scenarios doivent etre contextualises au Maroc (banques marocaines, institutions marocaines, numeros marocains, darija parfois dans les SMS).
+IMPORTANT: Exemples fictifs et clairement éducatifs uniquement; aucun numéro réel, lien actif, nom réel ni message exploitable. Utilise des institutions fictives.
 
 FORMAT JSON:
 {
@@ -196,54 +256,88 @@ FORMAT JSON:
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    return send_from_directory(BASE_DIR, "index.html")
+
+@app.route("/static/css/style.css")
+def stylesheet():
+    return send_from_directory(BASE_DIR, "style.css")
+
+@app.route("/static/js/app.js")
+def javascript():
+    return send_from_directory(BASE_DIR, "app.js")
 
 
 @app.route("/api/scan", methods=["POST"])
 def scan_breach():
-    data = request.get_json()
-    query = data.get("query", "").strip()
+    data = read_payload()
+    raw = data.get("query")
     query_type = data.get("type", "cin")
+    if not isinstance(raw, str) or not isinstance(query_type, str):
+        return jsonify(error="Identifiant invalide"), 400
+    query = raw.strip()
+    valid = (query_type == "cin" and re.fullmatch(r"DEMO[0-9]{6}", query.upper())) or (query_type == "email" and re.fullmatch(r"[a-zA-Z0-9._+-]{1,80}@example\.invalid", query, re.I))
+    if not valid:
+        return jsonify(error="Utilisez uniquement un identifiant DEMO ou une adresse example.invalid"), 400
 
     if not query:
         return jsonify({"error": "Veuillez fournir un identifiant"}), 400
 
-    db = get_db()
-
-    if query_type == "cin":
-        records = db.execute(
-            "SELECT * FROM breach_records WHERE UPPER(cin) = UPPER(?)", (query,)
-        ).fetchall()
-    elif query_type == "email":
-        records = db.execute(
-            "SELECT * FROM breach_records WHERE LOWER(email) = LOWER(?)", (query,)
-        ).fetchall()
-    else:
-        return jsonify({"error": "Type de recherche invalide"}), 400
-
-    db.close()
+    with closing(get_db()) as db:
+        if query_type == "cin":
+            records = db.execute("SELECT * FROM breach_records WHERE cin = ?", (query.upper(),)).fetchall()
+        else:
+            records = db.execute("SELECT * FROM breach_records WHERE email = ?", (query.lower(),)).fetchall()
 
     if not records:
         return jsonify({
             "found": False,
             "message_fr": "Aucune exposition detectee pour cet identifiant dans nos bases.",
             "message_ar": "لم يتم اكتشاف أي تعرض لهذا المعرف في قواعد بياناتنا.",
-            "note_fr": "Cela ne garantit pas que vos donnees n'ont pas ete compromises. Notre base couvre les fuites CNSS et OFPPT connues.",
-            "note_ar": "هذا لا يضمن أن بياناتك لم تتعرض للاختراق. قاعدتنا تغطي التسريبات المعروفة للصندوق الوطني للضمان الاجتماعي ومكتب التكوين المهني."
+            "note_fr": "Cela ne garantit pas que vos donnees n'ont pas ete compromises. La base contient uniquement des données fictives.",
+            "note_ar": "هذا لا يضمن أن بياناتك لم تتعرض للاختراق. تحتوي قاعدة البيانات على بيانات اصطناعية فقط."
         })
 
     report = build_exposure_report([dict(r) for r in records])
+    report["profile_token"] = signer().dumps({"risk_score": report["risk_score"], "risk": report["risk"], "breaches": [{"source": b["source"]} for b in report["breaches"]], "all_exposed_categories": report["all_exposed_categories"], "total_breaches": report["total_breaches"]})
+    report["synthetic"] = True
     return jsonify(report)
 
 
+
+def demo_plan(language):
+    ar = language == "ar"
+    items = [
+        ("Sécuriser les comptes", "Activer l’authentification multifacteur et utiliser des mots de passe uniques.", "تأمين الحسابات", "فعّل المصادقة متعددة العوامل واستعمل كلمات مرور فريدة."),
+        ("Surveiller les opérations", "Vérifier les alertes bancaires et contacter la banque via son canal officiel.", "مراقبة المعاملات", "راجع التنبيهات البنكية وتواصل مع البنك عبر قنواته الرسمية."),
+        ("Vérifier les messages", "Ne pas partager de codes ou ouvrir de liens reçus de sources non vérifiées.", "التحقق من الرسائل", "لا تشارك الرموز ولا تفتح روابط من مصادر غير موثوقة."),
+        ("Conserver les preuves", "Garder les preuves d’une tentative de fraude sans diffuser de données personnelles.", "حفظ الأدلة", "احتفظ بأدلة محاولات الاحتيال دون نشر البيانات الشخصية."),
+        ("Consulter les autorités", "Consulter les sites officiels pour connaître les démarches adaptées.", "استشارة الجهات المختصة", "راجع المواقع الرسمية لمعرفة الإجراءات المناسبة.")
+    ]
+    return {"summary": "خطة تدريبية عامة؛ لا تثبت وجود تسريب حقيقي." if ar else "Plan de démonstration général; aucun incident réel n’est confirmé.",
+            "steps": [{"priority": i+1, "title": x[2] if ar else x[0], "description": x[3] if ar else x[1]} for i,x in enumerate(items)],
+            "legal_rights": "راجع المصادر الرسمية لمعرفة حقوقك." if ar else "Consultez la CNDP pour les droits et démarches applicables.",
+            "resources": [{"name":"CNDP","url":"https://www.cndp.ma/"},{"name":"DGSSI","url":"https://www.dgssi.gov.ma/"}]}
+
+def demo_scenarios(language):
+    ar = language == "ar"
+    examples = [
+        ("sms", "Message inattendu créant un sentiment d’urgence.", "رسالة غير متوقعة تخلق شعوراً بالإلحاح."),
+        ("email", "Message prétendant provenir d’un service inconnu.", "رسالة تدعي أنها من خدمة غير معروفة."),
+        ("call", "Appel non sollicité qui tente d’obtenir des informations confidentielles.", "مكالمة غير مطلوبة تحاول الحصول على معلومات سرية.")
+    ]
+    return {"scenarios": [{"type": t, "type_label": t.upper(), "sender": "Fictif / وهمي", "content": a if ar else f,
+            "red_flags": [{"flag": "مصدر غير موثوق" if ar else "Source non vérifiée", "explanation": "تحقق من المصدر" if ar else "Vérifier par un canal officiel"}],
+            "technique": "الهندسة الاجتماعية" if ar else "Ingénierie sociale",
+            "correct_action": "لا تشارك معلوماتك" if ar else "Ne partagez aucune information; vérifiez indépendamment."} for t,f,a in examples],
+            "general_tips": ["لا تشارك رموز التحقق." if ar else "Ne partagez jamais vos codes de vérification."]}
+
 @app.route("/api/protection-plan", methods=["POST"])
 def generate_protection_plan():
-    if not OPENAI_API_KEY:
-        return jsonify({"error": "Cle API OpenAI non configuree"}), 500
-
-    data = request.get_json()
-    risk_profile = data.get("risk_profile", {})
-    language = data.get("language", "fr")
+    data = read_payload()
+    risk_profile = trusted_profile(data)
+    language = "ar" if data.get("language") == "ar" else "fr"
+    if risk_profile is None:
+        return jsonify(error="Profil invalide ou expiré; relancez le scanner"), 400
 
     user_prompt = f"""Profil de risque du citoyen:
 - Score de risque: {risk_profile.get('risk_score', 'N/A')}/100
@@ -256,6 +350,8 @@ def generate_protection_plan():
 
 Genere un plan de protection personnalise pour ce citoyen."""
 
+    if not OPENAI_API_KEY:
+        return jsonify(success=True, plan=demo_plan(language), mode="demo")
     try:
         client = get_openai_client()
         response = client.chat.completions.create(
@@ -270,20 +366,22 @@ Genere un plan de protection personnalise pour ce citoyen."""
         )
 
         plan = json.loads(response.choices[0].message.content)
-        return jsonify({"success": True, "plan": plan})
+        if not isinstance(plan, dict) or not isinstance(plan.get("steps"), list) or not plan["steps"]:
+            raise ValueError("Invalid plan")
+        plan["resources"] = demo_plan(language)["resources"]
+        return jsonify({"success": True, "plan": plan, "mode": "ai"})
 
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    except Exception:
+        return jsonify(success=True, plan=demo_plan(language), mode="demo")
 
 
 @app.route("/api/phishing-simulator", methods=["POST"])
 def generate_phishing_scenarios():
-    if not OPENAI_API_KEY:
-        return jsonify({"error": "Cle API OpenAI non configuree"}), 500
-
-    data = request.get_json()
-    risk_profile = data.get("risk_profile", {})
-    language = data.get("language", "fr")
+    data = read_payload()
+    risk_profile = trusted_profile(data)
+    language = "ar" if data.get("language") == "ar" else "fr"
+    if risk_profile is None:
+        return jsonify(error="Profil invalide ou expiré; relancez le scanner"), 400
 
     breaches = risk_profile.get("breaches", [])
     exposed_cats = risk_profile.get("all_exposed_categories", [])
@@ -304,8 +402,10 @@ def generate_phishing_scenarios():
 
 {"Reponds en arabe." if language == "ar" else "Reponds en francais."}
 
-Genere 3 scenarios de phishing realistes et educatifs ciblant cette personne, bases sur les donnees qui ont fuite. Chaque scenario doit utiliser les informations specifiques exposees pour montrer comment un fraudeur les exploiterait."""
+Genere trois exemples fictifs de sensibilisation, sans liens actifs, coordonnées, données personnelles, demandes détaillées de secrets ni instructions de fraude. Chaque exemple doit enseigner les signes d’alerte."""
 
+    if not OPENAI_API_KEY:
+        return jsonify(success=True, scenarios=demo_scenarios(language), mode="demo")
     try:
         client = get_openai_client()
         response = client.chat.completions.create(
@@ -320,10 +420,12 @@ Genere 3 scenarios de phishing realistes et educatifs ciblant cette personne, ba
         )
 
         scenarios = json.loads(response.choices[0].message.content)
-        return jsonify({"success": True, "scenarios": scenarios})
+        if not isinstance(scenarios, dict) or not isinstance(scenarios.get("scenarios"), list) or not scenarios["scenarios"]:
+            raise ValueError("Invalid scenarios")
+        return jsonify({"success": True, "scenarios": scenarios, "mode": "ai"})
 
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    except Exception:
+        return jsonify(success=True, scenarios=demo_scenarios(language), mode="demo")
 
 
 @app.route("/api/stats", methods=["GET"])
@@ -333,8 +435,8 @@ def get_stats():
         "total_records": db.execute("SELECT COUNT(*) FROM breach_records").fetchone()[0],
         "cnss_records": db.execute("SELECT COUNT(*) FROM breach_records WHERE breach_source='CNSS'").fetchone()[0],
         "ofppt_records": db.execute("SELECT COUNT(*) FROM breach_records WHERE breach_source='OFPPT'").fetchone()[0],
-        "avg_risk": round(db.execute("SELECT AVG(risk_score) FROM breach_records").fetchone()[0], 1),
-        "high_risk_count": db.execute("SELECT COUNT(*) FROM breach_records WHERE risk_score >= 70").fetchone()[0],
+        "avg_risk": round(db.execute("SELECT AVG(risk_score) FROM breach_records").fetchone()[0] or 0, 1),
+        "high_risk_count": db.execute("SELECT COUNT(*) FROM breach_records WHERE risk_score >= 50").fetchone()[0],
         "critical_count": db.execute("SELECT COUNT(*) FROM breach_records WHERE risk_score >= 75").fetchone()[0],
     }
     db.close()
@@ -345,21 +447,21 @@ def get_stats():
 def get_demo_cin():
     db = get_db()
     record = db.execute(
-        "SELECT cin, full_name, breach_source FROM breach_records WHERE risk_score >= 60 ORDER BY RANDOM() LIMIT 1"
+        "SELECT cin, breach_source FROM breach_records WHERE risk_score >= 60 ORDER BY RANDOM() LIMIT 1"
     ).fetchone()
     db.close()
     if record:
-        return jsonify({"cin": record["cin"], "name": record["full_name"], "source": record["breach_source"]})
+        return jsonify({"cin": record["cin"], "source": record["breach_source"]})
     return jsonify({"error": "No records found"}), 404
 
 
 if __name__ == "__main__":
     if not OPENAI_API_KEY:
-        print("WARNING: OPENAI_API_KEY not set. AI modules (protection plan, phishing simulator) will not work.")
+        print("WARNING: OPENAI_API_KEY not set. Demo mode will be used.")
         print("   Set it with: export OPENAI_API_KEY='your-key-here'")
         print()
 
     print("WIQAYA -- Starting server...")
     print("   http://localhost:5000")
     print()
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    app.run(debug=False, host="127.0.0.1", port=5000)
