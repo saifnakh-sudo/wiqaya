@@ -13,7 +13,7 @@ from collections import defaultdict, deque
 from threading import Lock
 from contextlib import closing
 from itsdangerous import URLSafeTimedSerializer, BadSignature
-from flask import Flask, render_template, request, jsonify, send_from_directory
+from flask import Flask, request, jsonify, send_from_directory
 
 app = Flask(__name__)
 app.config.update(SECRET_KEY=os.environ.get("WIQAYA_SECRET_KEY") or os.urandom(32), MAX_CONTENT_LENGTH=16384)
@@ -49,7 +49,7 @@ def security_headers(response):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-    response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
     if request.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response
@@ -88,7 +88,7 @@ def get_openai_client():
 
 
 def get_db():
-    conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    conn = sqlite3.connect(__import__("pathlib").Path(DB_PATH).resolve().as_uri() + "?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -149,11 +149,11 @@ def build_exposure_report(records):
         }
 
         if record["breach_source"] == "CNSS":
-            breach_info["context_fr"] = "Fuite de la Caisse Nationale de Securite Sociale (avril 2025)"
-            breach_info["context_ar"] = "تسريب الصندوق الوطني للضمان الاجتماعي (أبريل 2025)"
+            breach_info["context_fr"] = "Scénario fictif CNSS"
+            breach_info["context_ar"] = "سيناريو افتراضي CNSS"
         elif record["breach_source"] == "OFPPT":
-            breach_info["context_fr"] = "Fuite de l'OFPPT (avril 2026)"
-            breach_info["context_ar"] = "تسريب مكتب التكوين المهني (أبريل 2026)"
+            breach_info["context_fr"] = "Scénario fictif OFPPT"
+            breach_info["context_ar"] = "سيناريو افتراضي OFPPT"
 
         breaches.append(breach_info)
 
@@ -182,11 +182,7 @@ CONTEXTE JURIDIQUE MAROCAIN:
 - La DGSSI (Direction Generale de la Securite des Systemes d'Information) est l'autorite nationale de cybersecurite
 - Le maCERT est le centre de veille, detection et reponse aux attaques informatiques
 
-PROCEDURES CONCRETES AU MAROC (à vérifier auprès des sites officiels; ne pas inventer de coordonnées ni donner de conseil juridique définitif):
-- Plainte CNDP: formulaire en ligne sur www.cndp.ma ou par courrier au 15, Avenue Annakhil, Hay Riad, Rabat
-- Signalement DGSSI: via le portail www.dgssi.gov.ma
-- Depot de plainte police: Brigade Nationale de la Police Judiciaire (BNPJ) - section cybercriminalite
-- Banques marocaines: procedure d'opposition carte et changement de RIB disponible en agence
+RESSOURCES: Oriente vers les sites officiels CNDP et DGSSI. Ne donne pas de coordonnées non vérifiées, de conseil juridique définitif ou de garantie de sécurité. Le profil représente uniquement une simulation; ne prétends jamais confirmer un incident réel.
 
 INSTRUCTIONS:
 1. Analyse le profil de risque fourni (categories de donnees exposees, source de la fuite, score de risque)
@@ -359,11 +355,11 @@ def generate_phishing_scenarios():
         if breach.get("employer"):
             context_parts.append(f"Employeur: {breach['employer']}")
         if breach.get("source") == "CNSS":
-            context_parts.append("Victime de la fuite CNSS")
+            context_parts.append("Scénario fictif CNSS")
         if breach.get("source") == "OFPPT":
-            context_parts.append(f"Etudiant OFPPT, filiere: {breach.get('filiere', 'N/A')}")
+            context_parts.append(f"Scénario fictif OFPPT")
 
-    user_prompt = f"""Contexte de la victime:
+    user_prompt = f"""Contexte fictif de sensibilisation:
 - Donnees exposees: {', '.join(exposed_cats)}
 - {chr(10).join(context_parts)}
 - Score de risque: {risk_profile.get('risk_score', 'N/A')}/100

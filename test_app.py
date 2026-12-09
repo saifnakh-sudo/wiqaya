@@ -25,6 +25,10 @@ class ApiTests(unittest.TestCase):
     def test_assets(self):
         for path in ("/","/static/css/style.css","/static/js/app.js"):
             self.assertEqual(self.client.get(path).status_code, 200)
+    def test_csp(self):
+        res = self.client.get("/")
+        self.assertIn("script-src 'self';",res.headers["Content-Security-Policy"])
+        self.assertNotIn(b"onclick=",res.data)
     def test_scan(self):
         res = self.scan()
         self.assertEqual(res.status_code, 200)

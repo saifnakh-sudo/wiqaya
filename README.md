@@ -85,3 +85,6 @@ After a successful demo scan, track category-specific recovery actions and expor
 
 ## Tests
 `python -m unittest -v` and `node --check app.js` (Node.js optional for syntax checking).
+
+## Competition demonstration
+Start locally, choose the demo identifier, scan, show the risk categories, open the protection plan and quiz, then complete roadmap tasks and export the summary. Never enter actual personal information. The French/Arabic interface can be switched during the demo.
